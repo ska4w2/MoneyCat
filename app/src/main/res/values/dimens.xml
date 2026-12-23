@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="page_gutter">18dp</dimen>
+    <dimen name="page_top">20dp</dimen>
+    <dimen name="page_bottom">36dp</dimen>
+    <dimen name="section_gap">16dp</dimen>
+    <dimen name="card_padding">18dp</dimen>
+    <dimen name="card_radius">24dp</dimen>
+    <dimen name="hero_radius">28dp</dimen>
+    <dimen name="input_radius">14dp</dimen>
+    <dimen name="button_radius">18dp</dimen>
+    <dimen name="control_min_height">48dp</dimen>
+    <dimen name="brand_mark">34dp</dimen>
+    <dimen name="empty_art">44dp</dimen>
+</resources>

@@ -1,0 +1,21 @@
+# Personal artwork, font and local previews — never publish or upload.
+/app/src/main/assets/cats/
+/app/src/main/res/font/unifont.otf
+/design-preview/
+
+# Local build output, toolchain state, logs and machine-specific files.
+/.gradle/
+/.adb-tmp/
+/.tmp/
+/.tmp-adb/
+/.kotlin/
+/.idea/
+/build/
+/app/build/
+/**/build/
+/dist/
+/local.properties
+*.iml
+*.log
+*-output.txt
+*.part

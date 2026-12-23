@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MoneyCat night: charcoal paper, warm white ink, softer money colours. -->
+    <color name="bg">#242424</color>
+    <color name="surface">#2F2F31</color>
+    <color name="surface_alt">#393735</color>
+    <color name="ink">#F0EBE2</color>
+    <color name="muted">#ABA398</color>
+    <color name="line">#48433C</color>
+    <color name="line_soft">#3C3833</color>
+
+    <color name="teal">#E8B15D</color>
+    <color name="teal_dark">#CA8A2E</color>
+    <color name="teal_soft">#453923</color>
+    <color name="amber">#E8B15D</color>
+    <color name="amber_soft">#453923</color>
+    <color name="red">#E68C81</color>
+    <color name="red_soft">#4B3331</color>
+    <color name="green">#8EBC7E</color>
+    <color name="green_soft">#33462E</color>
+    <color name="cat_orange">#E5A64E</color>
+    <color name="cat_orange_bright">#F0B45C</color>
+    <color name="cat_orange_soft">#453923</color>
+    <color name="fish_blue">#8FB8C2</color>
+    <color name="fish_blue_soft">#2F4146</color>
+
+    <color name="accent">#E8A33D</color>
+    <color name="accent_pressed">#CC8A2B</color>
+    <color name="accent_ink">#F0BE71</color>
+    <color name="accent_soft">#443720</color>
+    <color name="hero_bg">#30302F</color>
+    <color name="hero_bg_end">#2B2A29</color>
+    <color name="hero_title">#F0EBE2</color>
+    <color name="hero_subtitle">#B5AC9F</color>
+    <color name="hero_glow">#40341E</color>
+    <color name="expense">#E68C81</color>
+    <color name="income">#8EBC7E</color>
+    <color name="card_shadow">#191919</color>
+    <color name="primary_label">#2C1E09</color>
+    <color name="secondary_text">#E5DED2</color>
+    <color name="budget_track">#4A4237</color>
+    <color name="chip_bg">#39342C</color>
+    <color name="chip_border">#4C4438</color>
+    <color name="night_sticker">#F2E3C9</color>
+    <color name="hero_ink">#FFFDF6</color>
+    <color name="hero_muted">#B5AC9F</color>
+    <color name="hero_line">#45413B</color>
+    <color name="hero_accent">#E0A448</color>
+    <color name="launcher_background">#242424</color>
+    <color name="ripple">#33E8A33D</color>
+    <color name="control_disabled">#514C45</color>
+
+    <color name="chart_1">#DBA34B</color>
+    <color name="chart_2">#90AB76</color>
+    <color name="chart_3">#DE8178</color>
+    <color name="chart_4">#79A7B2</color>
+    <color name="chart_5">#B49168</color>
+    <color name="chart_6">#72A293</color>
+    <color name="chart_7">#C99AA0</color>
+    <color name="chart_8">#8D9AA8</color>
+    <color name="chart_9">#B0A17C</color>
+    <color name="chart_empty">#3A3733</color>
+    <color name="heat_cell_empty">#383633</color>
+    <color name="heat_low">#4A3B24</color>
+    <color name="heat_high">#D7A14A</color>
+    <color name="heat_text_light">#E5D8C2</color>
+    <color name="heat_dark_text">#23190C</color>
+    <color name="heat_today_stroke">#F0B65B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>

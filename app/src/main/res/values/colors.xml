@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MoneyCat daylight: cream paper, ink, amber and terracotta/green money colours. -->
+    <color name="bg">#F7F3E9</color>
+    <color name="surface">#FFFDF6</color>
+    <color name="surface_alt">#F5EEDF</color>
+    <color name="ink">#33302E</color>
+    <color name="muted">#8A8378</color>
+    <color name="line">#E7DDC9</color>
+    <color name="line_soft">#EFE6D5</color>
+
+    <!-- Legacy semantic aliases used by older screens. -->
+    <color name="teal">#8A5A16</color>
+    <color name="teal_dark">#613C0B</color>
+    <color name="teal_soft">#F6E3BB</color>
+    <color name="amber">#8B5717</color>
+    <color name="amber_soft">#F6E4C6</color>
+    <color name="red">#C1574E</color>
+    <color name="red_soft">#F8E0DA</color>
+    <color name="green">#5E864D</color>
+    <color name="green_soft">#E1EED6</color>
+    <color name="cat_orange">#B8742A</color>
+    <color name="cat_orange_bright">#E8A33D</color>
+    <color name="cat_orange_soft">#F9E8C5</color>
+    <color name="fish_blue">#648D99</color>
+    <color name="fish_blue_soft">#E3EEF0</color>
+
+    <!-- New MoneyCat tokens. -->
+    <color name="accent">#E8A33D</color>
+    <color name="accent_pressed">#D18B28</color>
+    <color name="accent_ink">#6D4610</color>
+    <color name="accent_soft">#F9E8BA</color>
+    <color name="hero_bg">#FFF8E9</color>
+    <color name="hero_bg_end">#FFF1DA</color>
+    <color name="hero_title">#33302E</color>
+    <color name="hero_subtitle">#7D7468</color>
+    <color name="hero_glow">#FFE9BA</color>
+    <color name="expense">#C1574E</color>
+    <color name="income">#5E864D</color>
+    <color name="card_shadow">#DED1BC</color>
+    <color name="primary_label">#38240A</color>
+    <color name="secondary_text">#4B443C</color>
+    <color name="budget_track">#EFE0C3</color>
+    <color name="chip_bg">#F3E8D1</color>
+    <color name="chip_border">#E5D6BC</color>
+    <color name="night_sticker">#F4E6CF</color>
+    <color name="hero_ink">#FFFDF6</color>
+    <color name="hero_muted">#A79C8B</color>
+    <color name="hero_line">#EEDDC0</color>
+    <color name="hero_accent">#C78727</color>
+    <color name="launcher_background">#E8A33D</color>
+    <color name="ripple">#22B67D2F</color>
+    <color name="control_disabled">#D8CEBC</color>
+
+    <!-- Chart-only hues. -->
+    <color name="chart_1">#D79B3E</color>
+    <color name="chart_2">#7E9A60</color>
+    <color name="chart_3">#D36C60</color>
+    <color name="chart_4">#6595A1</color>
+    <color name="chart_5">#AA8255</color>
+    <color name="chart_6">#527E73</color>
+    <color name="chart_7">#BE8990</color>
+    <color name="chart_8">#7D8998</color>
+    <color name="chart_9">#9C8C64</color>
+    <color name="chart_empty">#EDE3D1</color>
+    <color name="heat_cell_empty">#F1EADD</color>
+    <color name="heat_low">#F5D6A0</color>
+    <color name="heat_high">#9B5A23</color>
+    <color name="heat_text_light">#5A432C</color>
+    <color name="heat_dark_text">#FFFDF6</color>
+    <color name="heat_today_stroke">#C68628</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
