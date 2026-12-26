@@ -128,3 +128,11 @@
 - `design-preview/assets/`：解包后的白天/夜晚原图、透明金币猫、抽帧候选；`design-preview/out/`：`home-day.png`、`home-night.png`、`stats-day.png`、`stats-night.png`、`empty-day.png`、`empty-night.png` 和局部检查图。全部是本地假数据，不属于 APK 业务数据。
 - 复现预览：`design-preview/tools/render.py`（需 Edge 与 Pillow 环境），静态 HTML 内联本地素材和 Unifont；不访问网络、不上传。
 - `.gitignore` 排除本地原始 zip、字体文件、`design-preview/` 输出/缓存以及 `app/src/main/assets/cats/` 与 `app/src/main/res/font/unifont.otf`；公开仓库只包含生成脚本/规范/纯代码。
+
+
+## 0.8.0 界面补齐
+
+- 标签/按钮/标题默认 Unifont，正文、备注和输入正文保留系统字体；最近流水与待确认/空状态的素材名统一为 `cat_*.png`。
+- `PixelBudgetBar` 只读 ProgressBar 的 progress，分 18 格；不改预算计算。
+- `CoinView` 只绘制透明金币层，`CatMotion` 5 秒 0→360°；`coin_shell.png` 为静止猫和气泡，可在设置中关闭动画。
+- 本月收支前为独立 8dp 红/绿点；未分配只显示金额，不催促补账户。

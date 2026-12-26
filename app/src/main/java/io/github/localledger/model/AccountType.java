@@ -6,6 +6,7 @@ public enum AccountType {
     ALIPAY("ALIPAY", "支付宝余额"),
     BANK("BANK", "银行卡"),
     CASH("CASH", "现金"),
+    CREDIT_CARD("CREDIT_CARD", "信用卡"),
     OTHER("OTHER", "其他");
 
     public final String wireName;

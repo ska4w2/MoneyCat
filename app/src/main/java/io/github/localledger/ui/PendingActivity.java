@@ -15,10 +15,9 @@ import java.util.List;
 import io.github.localledger.LedgerApp;
 import io.github.localledger.R;
 import io.github.localledger.classify.CategoryAdvisor;
+import io.github.localledger.classify.PredictionQuickConfirm;
 import io.github.localledger.data.LedgerStore;
-import io.github.localledger.model.ChannelStatus;
 import io.github.localledger.model.Transaction;
-import io.github.localledger.model.TransactionStatus;
 import io.github.localledger.model.TransactionType;
 
 public final class PendingActivity extends AppCompatActivity {
@@ -79,19 +78,17 @@ public final class PendingActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.pending_quick_needs_category, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (transaction.type == TransactionType.REFUND && transaction.linkedExpenseId == null) {
-            // 退款必须先关联原支出，不能靠推测直接入账。
-            openEdit(transaction);
+        if (!PredictionQuickConfirm.canApply(transaction, transaction.predictedCategory)) {
+            if (transaction.type == TransactionType.REFUND && transaction.linkedExpenseId == null) {
+                // 退款必须先关联原支出，不能靠推测直接入账。
+                openEdit(transaction);
+            }
             return;
         }
         LedgerStore store = LedgerApp.get(this).storeOrNull();
         if (store == null) return;
-        Transaction copy = transaction.copy();
-        copy.category = transaction.predictedCategory;
-        copy.status = TransactionStatus.CONFIRMED;
-        copy.channelStatus = ChannelStatus.SUCCESS;
-        copy.pendingReasons.clear();
-        copy.updatedAt = System.currentTimeMillis();
+        Transaction copy = PredictionQuickConfirm.apply(transaction,
+                transaction.predictedCategory, System.currentTimeMillis());
         LedgerApp.get(this).executors().io().execute(() -> {
             store.learnCategory(copy, copy.category);
             store.updateTransaction(copy);

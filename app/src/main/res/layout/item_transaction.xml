@@ -41,7 +41,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
                     android:maxLines="2"
                     android:textColor="@color/ink"
                     android:textSize="15sp" />
@@ -81,7 +81,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_pill"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
                     android:paddingStart="7dp"
                     android:paddingTop="2dp"
                     android:paddingEnd="7dp"
@@ -95,7 +95,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
                     android:gravity="end"
                     android:textSize="11sp" />
             </LinearLayout>

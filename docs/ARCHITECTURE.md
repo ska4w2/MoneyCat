@@ -1,4 +1,4 @@
-# 架构（Moneycat 0.6.5-stage3）
+# 架构（MoneyCat 0.8.0-stage3）
 
 ## 组件
 
@@ -150,3 +150,45 @@ NotificationCaptureListener
 - 无前台服务；ColorOS 回收后可能漏记。
 - 支付宝通知可能不可见；不做 adb 依赖。
 - OCR 使用 `chi_sim+eng`，对支付页小字/深色模式的准确率需真实样本评估。
+
+
+## 结构化导入（0.8.0）
+
+- `ImportService.parseUri/parseText` 对非 JSON 账单使用 `LedgerImportParser`；XLSX 经 `XlsxWorkbookReader` 读取全部 sheet、隐藏标记、合并区与日期样式。
+- `ImportService.preview` 先匹配/建议本地账户，再用既有 `CategoryAdvisor` 填可信分类；未知分类、缺账户、未配对转账保持 PENDING，`excludeFromStats=true` 暂不计统计。
+- 性质、分类、流水号、账户方向、统计选择分别是独立字段；微信/支付宝官方 profile 只对明确的内部转账类型（充值、提现、信用卡还款）自动定内部转账。
+- 转账配对：同一批内方向相反、同金额/币种、72 小时内且账户唯一的单边行合成一条 INTERNAL 交易，另一条作为来源证据，不重复写余额。内部/转入不进入支出。
+- 退款唯一匹配：同商户、同币种、30 天内、原金额≥退款金额且唯一（同额优先）；否则保持 REFUND_UNLINKED。
+- v6：transactions 增加统计原因、来源、原分类、配对/范围、批次、外部流水号与账户提示；新增 import_batches/import_items/import_rules/audit_log。`rollbackImportBatch` 删除本批未改动交易，发现后续修改或外部退款关联就拒绝。
+- 本次没有把金额或汇率换算成统一币种，不跨币种合并统计；没有在真机执行迁移。
+
+## 空树支付页 OCR（0.8.1）
+
+- 正常页面仍需非空无障碍文本通过严格门控后才允许 OCR；0.8.1 只对一种例外开放：窗口事件出现同包支付类窗口（例如 OrderHandlerUI）后 5 秒内，同包目标窗口仍稳定为空、非聊天、截图能力可用且本会话尚未 OCR。
+- CaptureCoordinator 记录 `PAYMENT_WINDOW_EVIDENCE`；空页先产生 `EMPTY_OCR_CANDIDATE`，260ms 后再次取窗口，仍为同一 windowId/代次/会话且为空才 `EMPTY_OCR_CONFIRMED` 并触发一次 OCR。
+- OCR 结果继续经过 `PageSignalDetector` 的完整成功标题、附近金额、辅助结构门控；识别失败只记诊断，不生成占位交易。成功生成交易后把本 session 标为 accessibilityRecorded，避免后续无障碍再次记一笔。
+- 普通 Lite 页面（无支付窗口证据）、聊天页、截图不可用、空文本多次或已试过的会话均不触发。
+
+### 0.8.2 调整
+
+- 0.8.1 的首次真机复现没有 OrderHandlerUI 窗口事件，因此证据判定补充：微信精确类名 `com.tencent.mm.plugin.lite.ui.WxaLiteAppTransparentLiteUI` 本身可作为候选证据（仅 `com.tencent.mm` 包）。非支付包或聊天类仍拒绝。
+- 该放宽只影响“是否进入一次 OCR 候选”；空窗口二次确认、单次会话限制和 OCR 文本的强标题/金额/辅助结构门控不变。
+
+### 0.8.3 通知点开快捷入账
+
+- 通知的 contentIntent 原本已指向该笔 TransactionEditActivity，但只有通过待确认列表进入时才携带推测结果。现在单据页加载待确认且分类为空的记录时，会在后台用 CategoryAdvisor 补算，随后显示“按推测入账”按钮。
+- 快捷按钮复用编辑页保存流程，使用当前表单值，只把分类设为推测分类；允许未分配账户直接确认，和待确认列表的快捷入账一致。转账不显示该按钮，未关联原支出的退款也不显示。
+- 判断和确认逻辑抽到纯 Java 类 PredictionQuickConfirm，待确认列表同步复用。
+
+### 0.8.4 采集服务独立进程
+
+- `AccessibilityCaptureService` 与 `NotificationCaptureListener` 声明为 `android:process=":capture"`、`android:stopWithTask="false"`。移除主界面任务栈时，主进程退出而采集进程保持运行，系统无障碍绑定不变。
+- 因 Android 无障碍服务不能由普通应用自行重新启用，若 ColorOS 一键清理仍杀掉整个包或用户强行停止应用，只能由用户重新打开无障碍。主界面在状态为关闭时显示恢复提示和设置入口。
+- 两个进程共享的 `CaptureState`、`CaptureTrace` 改用 `ProcessStateFile`：Properties 文件放在应用私有 `files/capture_state/`，读写用进程内锁加文件锁，写入采用临时文件加原子替换；首次使用从旧 SharedPreferences 迁移，不复制数据库口令。
+- 采集进程不启动 WorkManager 周期报表调度，避免重复任务。数据库仍在主进程和采集进程各自打开 SQLCipher，依赖 SQLite 文件锁；本轮真机已验证主进程退出后采集进程仍能更新状态和接收微信事件，后续应避免在两个进程同时长时间批量写库。
+
+### 0.8.5 前台服务保活
+
+- 真机确认仅靠独立进程仍不够：ColorOS 清除最近任务时会把 `:capture` 一并杀掉，系统随后把无障碍服务加入 `crashed services`。
+- 无障碍服务在清单中声明 `android:foregroundServiceType="specialUse"`，声明 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE` 权限及 specialUse 说明属性；`onServiceConnected` 时用低重要性静音常驻通知调用 `startForeground`，`onInterrupt`/`onUnbind`/`onDestroy` 时 `stopForeground`。
+- 真机移除任务栈后，主进程和 `:capture` 均存活、无障碍仍绑定。前台服务豁免不能覆盖用户“强行停止应用”或系统更新后的强制停止，这两种情况仍需用户重新开启无障碍。

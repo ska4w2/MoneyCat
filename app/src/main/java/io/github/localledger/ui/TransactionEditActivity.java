@@ -22,6 +22,8 @@ import java.util.List;
 
 import io.github.localledger.LedgerApp;
 import io.github.localledger.R;
+import io.github.localledger.classify.CategoryAdvisor;
+import io.github.localledger.classify.PredictionQuickConfirm;
 import io.github.localledger.data.LedgerStore;
 import io.github.localledger.model.Account;
 import io.github.localledger.model.Categories;
@@ -73,6 +75,7 @@ public final class TransactionEditActivity extends AppCompatActivity {
     private TextView sourceEmpty;
     private LinearLayout sourceContainer;
     private Button linkButton;
+    private Button quickConfirmButton;
     private String intentPredictedCategory;
     private String intentPredictionReason;
 
@@ -156,6 +159,7 @@ public final class TransactionEditActivity extends AppCompatActivity {
         sourceEmpty = findViewById(R.id.edit_source_empty);
         sourceContainer = findViewById(R.id.source_container);
         linkButton = findViewById(R.id.btn_link_refund);
+        quickConfirmButton = findViewById(R.id.btn_quick_confirm);
 
         for (TransactionType type : TransactionType.values()) types.add(type);
         ArrayAdapter<TransactionType> typeAdapter = new ArrayAdapter<>(this,
@@ -215,6 +219,7 @@ public final class TransactionEditActivity extends AppCompatActivity {
             if (transaction.linkedExpenseId != null) unlinkRefund();
             else startActivity(RefundLinkActivity.intent(this, transaction.id));
         });
+        quickConfirmButton.setOnClickListener(v -> quickConfirm());
         findViewById(R.id.btn_edit_sources).setOnClickListener(v ->
                 startActivity(new android.content.Intent(this, SourceAccountsActivity.class)));
     }
@@ -244,7 +249,32 @@ public final class TransactionEditActivity extends AppCompatActivity {
             }
             setTitle(R.string.edit_title);
         }
-        loadAccounts(this::fillForm);
+        loadPrediction(() -> loadAccounts(this::fillForm));
+    }
+
+    /** 从系统通知点进来时没有预装推测结果；在这一笔页内补算，之后才填充表单。 */
+    private void loadPrediction(Runnable after) {
+        boolean needed = !manual && transaction != null
+                && transaction.status != TransactionStatus.CONFIRMED
+                && Categories.NONE.equals(Categories.safe(transaction.category))
+                && (intentPredictedCategory == null || intentPredictedCategory.isEmpty());
+        if (!needed) {
+            after.run();
+            return;
+        }
+        LedgerApp.get(this).executors().io().execute(() -> {
+            List<Transaction> history = store.listTransactionsSince(0);
+            CategoryAdvisor advisor = CategoryAdvisor.from(store.listCategoryRules(), history);
+            CategoryAdvisor.Advice advice = advisor.advise(transaction);
+            runOnUiThread(() -> {
+                if (advice != null && advice.category != null
+                        && !Categories.NONE.equals(Categories.safe(advice.category))) {
+                    intentPredictedCategory = advice.category;
+                    intentPredictionReason = advice.reason;
+                }
+                after.run();
+            });
+        });
     }
 
     private void loadAccounts(Runnable after) {
@@ -374,12 +404,25 @@ public final class TransactionEditActivity extends AppCompatActivity {
                 && Categories.NONE.equals(Categories.safe(transaction.category));
         if (!visible) {
             predictionText.setVisibility(View.GONE);
+            quickConfirmButton.setVisibility(View.GONE);
             return;
         }
         predictionText.setText(getString(R.string.edit_prediction,
                 intentPredictedCategory,
                 intentPredictionReason == null ? "自动推测" : intentPredictionReason));
         predictionText.setVisibility(View.VISIBLE);
+        boolean quick = transaction.type != TransactionType.TRANSFER
+                && PredictionQuickConfirm.canApply(transaction, intentPredictedCategory);
+        quickConfirmButton.setVisibility(quick ? View.VISIBLE : View.GONE);
+    }
+
+    private void quickConfirm() {
+        if (transaction == null || transaction.type == TransactionType.TRANSFER
+                || !PredictionQuickConfirm.canApply(transaction, intentPredictedCategory)) return;
+        int index = categories.indexOf(intentPredictedCategory);
+        if (index < 0) return;
+        categorySpinner.setSelection(index);
+        save(true, true);
     }
 
     private void updateRefundUi() {
@@ -399,6 +442,10 @@ public final class TransactionEditActivity extends AppCompatActivity {
     }
 
     private void save(boolean confirm) {
+        save(confirm, false);
+    }
+
+    private void save(boolean confirm, boolean skipAccountRequirement) {
         TransactionType selected = (TransactionType) typeSpinner.getSelectedItem();
         if (selected == null) return;
         Long cents = AmountParser.parseCents(amountInput.getText().toString());
@@ -431,7 +478,7 @@ public final class TransactionEditActivity extends AppCompatActivity {
                 toId = "IN".equals(direction) ? accountId : null;
             }
         } else {
-            if (accountId == null && (confirm || manual)) {
+            if (accountId == null && (confirm || manual) && !skipAccountRequirement) {
                 Toast.makeText(this, R.string.account_required, Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -511,8 +558,12 @@ public final class TransactionEditActivity extends AppCompatActivity {
                 store.learnCategory(transaction, selectedCategory);
             }
             runOnUiThread(() -> {
-                Toast.makeText(this, confirm ? R.string.edit_confirmed : R.string.edit_saved,
-                        Toast.LENGTH_SHORT).show();
+                if (skipAccountRequirement) {
+                    Toast.makeText(this, R.string.pending_quick_done, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, confirm ? R.string.edit_confirmed : R.string.edit_saved,
+                            Toast.LENGTH_SHORT).show();
+                }
                 finish();
             });
         });

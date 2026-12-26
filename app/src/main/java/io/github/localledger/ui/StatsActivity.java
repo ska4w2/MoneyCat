@@ -53,6 +53,7 @@ public final class StatsActivity extends AppCompatActivity {
     private TextView peakDay;
     private ImageView insightCat;
     private ImageView statsCoin;
+    private CoinView statsCoinSpin;
     private PieChartView pie;
     private CalendarHeatmapView heatmap;
     private GridLayout legend;
@@ -83,7 +84,9 @@ public final class StatsActivity extends AppCompatActivity {
         heatmap = findViewById(R.id.stats_heatmap);
         legend = findViewById(R.id.stats_legend);
         statsCoin = findViewById(R.id.stats_coin);
-        CatAssets.load(statsCoin, CatArt.COIN);
+        statsCoinSpin = findViewById(R.id.stats_coin_spin);
+        CatAssets.load(statsCoin, "coin_shell");
+        CatAssets.load(statsCoinSpin, "coin_spin");
 
         findViewById(R.id.btn_stats_back).setOnClickListener(v -> finish());
         findViewById(R.id.btn_theme_toggle).setOnClickListener(v ->
@@ -123,12 +126,12 @@ public final class StatsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateThemeLabel();
-        CatMotion.start(statsCoin);
+        CatMotion.start(statsCoinSpin);
     }
 
     @Override
     protected void onPause() {
-        CatMotion.stop(statsCoin);
+        CatMotion.stop(statsCoinSpin);
         super.onPause();
     }
 

@@ -45,7 +45,7 @@ public final class LedgerApp extends Application {
                         + io.github.localledger.config.RuleConfig.RULE_VERSION
                         + ";sdk=" + android.os.Build.VERSION.SDK_INT);
         ocrEngine = new OcrEngine(this);
-        ReportScheduler.ensureScheduled(this);
+        if (isMainProcess()) ReportScheduler.ensureScheduled(this);
         executors.io().execute(this::openStore);
     }
 
@@ -111,6 +111,11 @@ public final class LedgerApp extends Application {
 
     public CaptureTrace captureTrace() {
         return captureTrace;
+    }
+
+    /** 采集服务在 :capture 进程，避免主界面被清后台时连带杀掉。后台进程不做周期调度。 */
+    private boolean isMainProcess() {
+        return getPackageName().equals(getProcessName());
     }
 
     public static LedgerApp get(android.content.Context context) {

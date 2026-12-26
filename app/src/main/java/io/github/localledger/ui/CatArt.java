@@ -53,6 +53,11 @@ public final class CatArt {
         return "more";
     }
 
+    /** Asset basename for a sprite name returned by this class. */
+    public static String assetFile(String name) {
+        return (name.equals(COIN) || name.startsWith("coin_")) ? name + ".png" : "cat_" + name + ".png";
+    }
+
     public static String companionCat(boolean hasTransactions) {
         return hasTransactions ? "coin" : "happy";
     }

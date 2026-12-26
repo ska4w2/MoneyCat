@@ -230,6 +230,15 @@
             android:textColor="@color/amber"
             android:textSize="13sp" />
 
+        <Button
+            android:id="@+id/btn_quick_confirm"
+            style="@style/Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/pending_quick_confirm"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/edit_prediction"
             android:layout_width="match_parent"

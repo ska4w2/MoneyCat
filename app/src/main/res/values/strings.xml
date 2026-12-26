@@ -12,8 +12,6 @@
     <string name="home_companion_desc">金币猫：今天也有好好记账</string>
     <string name="home_expense_label">本月总支出</string>
     <string name="home_income_label">本月收入</string>
-    <string name="home_expense_note">含转账 · 已冲正退款</string>
-    <string name="home_income_note">只算收入 · 不含退款</string>
     <string name="home_budget_title">本月预算</string>
     <string name="home_budget_unset">未设置</string>
     <string name="home_budget_used">已用 %1$d%%</string>
@@ -61,6 +59,11 @@
     <string name="main_db_error">数据库密钥不可用</string>
     <string name="main_accessibility_on">无障碍已开启</string>
     <string name="main_accessibility_off">无障碍未开启</string>
+    <string name="capture_keepalive_channel">自动记账保活</string>
+    <string name="capture_keepalive_channel_desc">保持无障碍采集服务在清理后台后仍可用</string>
+    <string name="capture_keepalive_title">MoneyCat 自动记账运行中</string>
+    <string name="capture_keepalive_text">正在等待微信/支付宝支付页面</string>
+    <string name="main_accessibility_recover_hint">清理过后台或更新版本后，点下方“打开无障碍设置”重新开启；把 MoneyCat 最近任务加锁可减少被系统关闭。</string>
     <string name="main_notification_on">通知使用权已授予</string>
     <string name="main_notification_off">通知使用权未授予</string>
     <string name="main_screenshot_on">页面截图能力可用</string>
@@ -251,10 +254,10 @@
 
     <string name="balance_title">总余额</string>
     <string name="balance_subtitle">仅已确认交易计入；待确认金额单列</string>
-    <string name="balance_total_expense">累计总支出 %1$s（含转账，已冲正退款）</string>
+    <string name="balance_total_expense">累计总支出 %1$s</string>
     <string name="balance_monthly_expense">本月总支出 %1$s（含转账，已冲正退款）</string>
     <string name="balance_pending">待确认 %1$s，未计入余额</string>
-    <string name="balance_unassigned">未分配账户 %1$s，请补账户</string>
+    <string name="balance_unassigned">未分配账户 %1$s</string>
     <string name="balance_accounts">账户</string>
     <string name="balance_manage">管理账户</string>
     <string name="balance_empty_accounts">还没有账户，先建一个吧。</string>
@@ -309,7 +312,7 @@
     <string name="txn_transfer_required">请选择转账涉及的账户</string>
     <string name="txn_transfer_same">转出与转入账户不能相同</string>
     <string name="txn_account_hint">自动采集会按微信/支付宝推断账户；无法唯一确定时进待确认。</string>
-    <string name="txn_unassigned_hint">未分配账户，确认前请补选。</string>
+    <string name="txn_unassigned_hint">未分配账户。</string>
 
     <string name="main_tools_title">分类与统计</string>
     <string name="main_tools_hint">可提前设置常用商户/关键词的分类；统计和图表直接使用现有账单。</string>

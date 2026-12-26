@@ -30,11 +30,11 @@
     <color name="accent_pressed">#D18B28</color>
     <color name="accent_ink">#6D4610</color>
     <color name="accent_soft">#F9E8BA</color>
-    <color name="hero_bg">#FFF8E9</color>
-    <color name="hero_bg_end">#FFF1DA</color>
+    <color name="hero_bg">#FFF1D5</color>
+    <color name="hero_bg_end">#FFE8BF</color>
     <color name="hero_title">#33302E</color>
     <color name="hero_subtitle">#7D7468</color>
-    <color name="hero_glow">#FFE9BA</color>
+    <color name="hero_glow">#FFDFA0</color>
     <color name="expense">#C1574E</color>
     <color name="income">#5E864D</color>
     <color name="card_shadow">#DED1BC</color>

@@ -3,6 +3,8 @@ package io.github.localledger.importing;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 import io.github.localledger.model.Account;
 import io.github.localledger.model.AccountSourceRule;
@@ -29,6 +31,11 @@ public final class ImportPreview {
     public final int heldRows;
     public final List<MonthlyBudget> budgets;
     public int presetCategories;
+    public String fileName = "";
+    public String fileSha256 = "";
+    public String batchNo = "";
+    public final List<String> warnings = new ArrayList<>();
+    public Map<String,Integer> pendingBreakdown = new HashMap<>();
 
     public ImportPreview(ImportFormat format, int parsedRows, int importableRows,
                          int duplicateRows, int ignoredRows, int errorRows,
@@ -127,8 +134,18 @@ public final class ImportPreview {
             builder.append('\n');
         }
         if (presetCategories > 0) {
-            builder.append("预设规则直接分类：").append(presetCategories).append(" 笔\n");
+            builder.append("规则直接分类：").append(presetCategories).append(" 笔\n");
         }
+        if (!pendingBreakdown.isEmpty()) {
+            builder.append("待确认原因：");
+            int n=0;
+            for (Map.Entry<String,Integer> e : pendingBreakdown.entrySet()) {
+                if (n++>0) builder.append("、");
+                builder.append(e.getKey()).append(" ").append(e.getValue());
+            }
+            builder.append("\n");
+        }
+        if (!warnings.isEmpty()) builder.append(String.join("\n", warnings)).append("\n");
         if (!rules.isEmpty()) builder.append("分类规则：").append(rules.size()).append(" 条\n");
         if (!budgets.isEmpty()) builder.append("预算：").append(budgets.size()).append(" 个月\n");
         builder.append("重复跳过：").append(duplicateRows).append(" 笔\n");

@@ -1,5 +1,69 @@
 # 变更记录
 
+## 0.8.5-stage3 — 2026-12-25
+
+- 独立 `:capture` 进程在 ColorOS 真实清后台时仍被整包清理并导致无障碍服务进入 crashed services，因此增加前台服务保活。
+- 无障碍服务声明为 `foregroundServiceType="specialUse"`，连接时调用 `startForeground`，发一条低重要性、静音、常驻的“MoneyCat 自动记账运行中”通知；服务断开或销毁时移除。
+- 真机验证：前台服务 `isForeground=true foregroundId=7001`；移除 MoneyCat 任务后任务从最近任务消失，主进程和 `:capture` 进程均未死亡，无障碍 `Bound services` 保持、`Crashed services` 为空。163 个 JVM 测试通过，lint 0 error，APK PASS。
+
+
+## 0.8.4-stage3 — 2026-12-25
+
+- 真机日志确认：最近任务移除 MoneyCat 时，ColorOS 杀掉整个应用进程，系统把无障碍服务放入 crashed services，之后不自动重连。
+- 无障碍采集服务和通知监听服务迁到独立 `:capture` 进程，`stopWithTask=false`；`:capture` 进程不注册周期报表任务，避免重复调度。
+- 采集状态、自检、诊断和两个进程共用的开关从 SharedPreferences 迁移到带文件锁和原子替换的状态文件；旧设置与旧诊断记录自动迁移。
+- 无障碍关闭时主界面补充更明确的恢复提示和最近任务加锁说明。
+- 真机验证：重置无障碍后主进程与 `:capture` 两个进程在线；移除 MoneyCat 任务后主进程消失、`:capture` 仍在、无障碍仍连接；随后启动微信，共享状态中的最后事件时间更新，说明采集继续工作。163 个 JVM 测试通过，lint 0 error，APK PASS。
+
+
+## 0.8.3-stage3 — 2026-12-25
+
+- 记账通知点开后仍直达那一笔单据，但以前只能看推测分类再确认。现在待确认单据页直接显示“按推测入账”按钮；从通知进入时会补算分类推测，不用先从待确认列表绕一圈。
+- 快捷入账会使用当前表单里的金额、商户、账户等字段，只把分类替换为推测分类并跳过“必须有账户”的确认限制，保持与待确认列表一致；仍然只认金额有效、非转账、退款已关联原支出的单据。
+- 抽出 `PredictionQuickConfirm` 供待确认列表和单据页共用，避免两处状态规则不一致；新增 2 个纯逻辑测试，共 162 个 JVM 测试通过，lint 0 error，APK PASS。
+
+
+## 0.8.2-stage3 — 2026-12-25
+
+- 真机复现 0.8.1 后仍只见 WxaLiteAppTransparentLiteUI 空窗口；这次没有 OrderHandlerUI 窗口事件，说明上一版只接受 OrderHandlerUI 证据过窄。
+- 精确加入微信 `com.tencent.mm.plugin.lite.ui.WxaLiteAppTransparentLiteUI` 作为空页 OCR 候选证据（仅微信包、仅该类名）；仍需空窗口稳定二次确认、非聊天、截图可用、会话未试过，OCR 文本仍需完整成功标题/金额/辅助结构门控。普通空页与其他包不触发。
+- 160 个 JVM 测试通过；lint 0 error；APK PASS。0.8.2（versionCode 20）已用 adb 覆盖安装到 OPPO PKB110，下一步待用户重新开启持续诊断并复现已触发状态。
+
+
+## 0.8.1-stage3 — 2026-12-24
+
+- 采集修复：真机诊断发现微信新版支付页为空的 WxaLiteAppTransparentLiteUI 窗口，且有同包 OrderHandlerUI 窗口事件；旧代码在空文本时直接 PAGE_NOT_DETECTED(empty_text_no_ocr)，从未触发 OCR。
+- 新增同包支付窗口事件证据（5 秒有效）、空树候选 260ms 二次确认；只有非聊天、目标 App 前台、截图可用、本会话未试过 OCR 时才触发一次截图+OCR。OCR 结果仍必须通过完整成功标题/金额/辅助结构门控；失败不生成占位交易。
+- 新增诊断事件 PAYMENT_WINDOW_EVIDENCE、EMPTY_OCR_CANDIDATE、EMPTY_OCR_CONFIRMED、EMPTY_OCR_DISCARDED。
+- 160 个 JVM 测试通过（新增 2 个策略测试）；lint 0 error；APK 校验 PASS。APK 53,698,874 字节，SHA-256 `101FD16BEBE7E61EF218044C89B11543F70341C77AC74039E867E8831A607205`。
+- 待真机复现验证；构建后设备断开，0.8.1 尚未安装到手机。
+
+
+## 0.8.0-stage3 — 2026-12-24
+
+### 界面补齐
+
+- 修复猫图文件名映射（`fish.png` → `cat_fish.png`）；最近流水、待确认、空状态恢复像素猫。
+- 新增 18 段像素预算条、本月支出/收入红绿点、像素猫爪品牌，余额卡加深暖奶黄色，并修正标签字体和间距。
+- 删除支出口径说明文字与未分配账户的催促文案，金额和统计不因此改变。
+- 金币拆成静止猫气泡底图和透明金币层，金币绕竖轴 5 秒一圈，首页和统计页同步，仍尊重动画开关。
+
+### 结构化导入与 schema v6
+
+- 新解析器 `LedgerImportParser` 把交易性质、分类、账户方向、统计选择分开；支持微信/支付宝官方报表和带独立字段的通用 CSV/XLSX。
+- 读取全部工作表、合并表头、隐藏行、重复表头、空行、日期序列号、括号负数、千分位、货币符号、借贷列和缓存公式值。
+- 内部转账/充值/提现/信用卡还款默认不计收支并更新两边余额；手续费拆为单独支出；同批两张单边转账按金额、币种、时间和账户唯一配成一笔；单边待配对不记支出。
+- 退款按同商户、金额、30 天内候选唯一自动关联原支出；未关联退款仍待确认。未知分类/性质、缺账户和配对不唯一进待确认，不默认当支出。
+- schema v5→v6 新增批次、导入明细、规则预留、审计表及性质/来源/配对准字段；迁移只重分类证据明确的历史内部转账和转入记录，外部转出保持原口径。新增批次可整体撤销，人工修改过的交易拒绝撤销。
+- 新增脱敏合成样例、列映射与期望表：`docs/IMPORT_V2.md`、`app/src/test/resources/import-samples/`。
+
+### 验证
+
+- `versionCode 18`、`versionName 0.8.0-stage3`；158 个 JVM 单测通过；lint 0 error、215 warning；APK 校验 PASS。
+- APK 53,912,462 字节，SHA-256 `D23C8247EEE38AF499C58B49930451CE79279182EC46A01464C29702D60659DE`。
+- 尚未连接真机：v5→v6 真机迁移、导入批次和界面回归仍需设备实测。
+
+
 ## 0.7.1-stage3 — 2026-12-23
 
 ### 像素猫界面

@@ -72,6 +72,7 @@ public final class MainActivity extends AppCompatActivity {
     private final BalanceCalculator balanceCalculator = new BalanceCalculator();
     private TransactionAdapter adapter;
     private TextView statusAccessibility;
+    private TextView statusAccessibilityTip;
     private TextView statusNotification;
     private TextView statusScreenshot;
     private TextView statusDb;
@@ -82,6 +83,7 @@ public final class MainActivity extends AppCompatActivity {
     private View recentEmpty;
     private View recentListCard;
     private ImageView heroCompanion;
+    private CoinView heroCoinSpin;
     private ImageView pendingCat;
     private ImageView recentEmptyCat;
     private TextView themeLabel;
@@ -125,7 +127,8 @@ public final class MainActivity extends AppCompatActivity {
         recentList = findViewById(R.id.list_recent);
         recentList.setLayoutManager(new LinearLayoutManager(this));
         recentList.setAdapter(adapter);
-        CatAssets.load(heroCompanion, CatArt.COIN);
+        CatAssets.load(heroCompanion, "coin_shell");
+        CatAssets.load(heroCoinSpin, "coin_spin");
         CatAssets.load(pendingCat, CatArt.QUESTION);
         CatAssets.load(recentEmptyCat, CatArt.HAPPY);
         recentCollapsed = getSharedPreferences(AppConfig.PREFS, MODE_PRIVATE)
@@ -152,6 +155,7 @@ public final class MainActivity extends AppCompatActivity {
 
     private void bindViews() {
         statusAccessibility = findViewById(R.id.status_accessibility);
+        statusAccessibilityTip = findViewById(R.id.status_accessibility_tip);
         statusNotification = findViewById(R.id.status_notification);
         statusScreenshot = findViewById(R.id.status_screenshot);
         statusDb = findViewById(R.id.status_db);
@@ -173,6 +177,7 @@ public final class MainActivity extends AppCompatActivity {
         budgetBadge = findViewById(R.id.budget_badge);
         budgetProgress = findViewById(R.id.balance_budget_progress);
         heroCompanion = findViewById(R.id.hero_companion);
+        heroCoinSpin = findViewById(R.id.hero_coin_spin);
         pendingCat = findViewById(R.id.pending_cat);
         recentEmptyCat = findViewById(R.id.recent_empty_cat);
         recentListCard = findViewById(R.id.recent_list_card);
@@ -323,7 +328,8 @@ public final class MainActivity extends AppCompatActivity {
 
     private static boolean isOfficialBill(ImportFormat format) {
         return format == ImportFormat.WECHAT_CSV || format == ImportFormat.ALIPAY_CSV
-                || format == ImportFormat.WECHAT_XLSX || format == ImportFormat.ALIPAY_XLSX;
+                || format == ImportFormat.WECHAT_XLSX || format == ImportFormat.ALIPAY_XLSX
+                || format == ImportFormat.GENERIC_CSV || format == ImportFormat.GENERIC_XLSX;
     }
 
     private String importPreviewMessage(ImportPreview preview, boolean mergeRequested) {
@@ -492,6 +498,7 @@ public final class MainActivity extends AppCompatActivity {
         boolean screenshot = screenshotCapable();
         statusAccessibility.setText(accessibility ? R.string.main_accessibility_on
                 : R.string.main_accessibility_off);
+        statusAccessibilityTip.setVisibility(accessibility ? View.GONE : View.VISIBLE);
         statusAccessibility.setTextColor(getColor(accessibility ? R.color.green : R.color.red));
         statusNotification.setText(notification ? R.string.main_notification_on
                 : R.string.main_notification_off);
@@ -703,7 +710,7 @@ public final class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateGreeting();
-        CatMotion.start(heroCompanion);
+        CatMotion.start(heroCoinSpin);
         themeLabel.setText(ThemeManager.isNight(this) ? R.string.theme_night
                 : R.string.theme_day);
         requestNotificationPermissionIfNeeded();
@@ -713,7 +720,7 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
-        CatMotion.stop(heroCompanion);
+        CatMotion.stop(heroCoinSpin);
         super.onPause();
     }
 

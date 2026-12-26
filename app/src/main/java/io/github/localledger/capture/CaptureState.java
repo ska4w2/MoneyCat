@@ -3,6 +3,9 @@ package io.github.localledger.capture;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Map;
+import java.util.Properties;
+
 import io.github.localledger.config.AppConfig;
 
 /** 无障碍服务存活/自检状态。只记录时间戳，不记录页面内容。 */
@@ -18,106 +21,154 @@ public final class CaptureState {
     private static final String KEY_NOTIFICATION_CONNECTED_AT = "notif_connected_at";
     private static final String KEY_NOTIFICATION_DISCONNECTED_AT = "notif_disconnected_at";
     private static final String KEY_LAST_NOTIFICATION_AT = "notif_last_post_at";
+    private static final String[] LEGACY_KEYS = {
+            KEY_CONNECTED_AT, KEY_DISCONNECTED_AT, KEY_LAST_EVENT_AT, KEY_GAP_MS,
+            KEY_FIRST_AFTER_GAP, KEY_SELFTEST_START, KEY_SELFTEST_EVENT, KEY_SOCIAL_INCOME,
+            KEY_NOTIFICATION_CONNECTED_AT, KEY_NOTIFICATION_DISCONNECTED_AT,
+            KEY_LAST_NOTIFICATION_AT
+    };
 
-    private final SharedPreferences prefs;
+    private final ProcessStateFile store;
+    private volatile long lastEventWriteAt;
 
     public CaptureState(Context context) {
-        prefs = context.getApplicationContext()
+        store = new ProcessStateFile(context, "capture_state");
+        migrateLegacy(context);
+    }
+
+    /** 首次上线独立进程时保留原 SharedPreferences 里的时间戳与设置。 */
+    private void migrateLegacy(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(AppConfig.PREFS, Context.MODE_PRIVATE);
+        Map<String, ?> all = prefs.getAll();
+        Properties seed = new Properties();
+        for (String key : LEGACY_KEYS) {
+            if (all.containsKey(key)) seed.setProperty(key, String.valueOf(all.get(key)));
+        }
+        if (!seed.isEmpty()) store.initialize(seed);
     }
 
     public synchronized void onConnected(long now) {
-        long previousDisconnect = prefs.getLong(KEY_DISCONNECTED_AT, 0L);
-        long gap = previousDisconnect > 0 ? Math.max(0, now - previousDisconnect) : 0L;
-        prefs.edit()
-                .putLong(KEY_CONNECTED_AT, now)
-                .putLong(KEY_GAP_MS, gap)
-                .putBoolean(KEY_FIRST_AFTER_GAP, gap > 0)
-                .apply();
+        store.update(properties -> {
+            long previousDisconnect = parseLong(properties.getProperty(KEY_DISCONNECTED_AT), 0L);
+            long gap = previousDisconnect > 0 ? Math.max(0, now - previousDisconnect) : 0L;
+            properties.setProperty(KEY_CONNECTED_AT, Long.toString(now));
+            properties.setProperty(KEY_GAP_MS, Long.toString(gap));
+            properties.setProperty(KEY_FIRST_AFTER_GAP, Boolean.toString(gap > 0));
+        });
     }
 
     public synchronized void onDisconnected(long now) {
-        prefs.edit().putLong(KEY_DISCONNECTED_AT, now).apply();
+        store.update(properties -> properties.setProperty(KEY_DISCONNECTED_AT, Long.toString(now)));
     }
 
     public synchronized void onEvent(long now) {
-        prefs.edit().putLong(KEY_LAST_EVENT_AT, now).apply();
+        // 页面切换时事件很密，诊断时间戳最多每 200 毫秒落盘一次，避免拖慢采集。
+        long previous = lastEventWriteAt;
+        if (now >= previous && now - previous < 200L) return;
+        lastEventWriteAt = now;
+        store.update(properties -> properties.setProperty(KEY_LAST_EVENT_AT, Long.toString(now)));
     }
 
     public synchronized void onNotificationConnected(long now) {
-        prefs.edit().putLong(KEY_NOTIFICATION_CONNECTED_AT, now).apply();
+        store.update(properties ->
+                properties.setProperty(KEY_NOTIFICATION_CONNECTED_AT, Long.toString(now)));
     }
 
     public synchronized void onNotificationDisconnected(long now) {
-        prefs.edit().putLong(KEY_NOTIFICATION_DISCONNECTED_AT, now).apply();
+        store.update(properties ->
+                properties.setProperty(KEY_NOTIFICATION_DISCONNECTED_AT, Long.toString(now)));
     }
 
     /** 目标 App 的最近一次通知回调，即使通知正文为空也会更新。 */
     public synchronized void onNotificationPosted(long now) {
-        prefs.edit().putLong(KEY_LAST_NOTIFICATION_AT, now).apply();
+        store.update(properties -> properties.setProperty(KEY_LAST_NOTIFICATION_AT, Long.toString(now)));
     }
 
     public synchronized void startSelfTest(long now) {
-        prefs.edit().putLong(KEY_SELFTEST_START, now).putLong(KEY_SELFTEST_EVENT, 0L).apply();
+        store.update(properties -> {
+            properties.setProperty(KEY_SELFTEST_START, Long.toString(now));
+            properties.setProperty(KEY_SELFTEST_EVENT, "0");
+        });
     }
 
     public synchronized boolean markSelfTestEvent(long now) {
-        long start = prefs.getLong(KEY_SELFTEST_START, 0L);
-        if (start <= 0) return false;
-        if (prefs.getLong(KEY_SELFTEST_EVENT, 0L) > 0) return false;
-        prefs.edit().putLong(KEY_SELFTEST_EVENT, now).putLong(KEY_SELFTEST_START, 0L).apply();
-        return true;
+        boolean[] marked = {false};
+        store.update(properties -> {
+            long start = parseLong(properties.getProperty(KEY_SELFTEST_START), 0L);
+            if (start <= 0) return;
+            if (parseLong(properties.getProperty(KEY_SELFTEST_EVENT), 0L) > 0) return;
+            properties.setProperty(KEY_SELFTEST_EVENT, Long.toString(now));
+            properties.setProperty(KEY_SELFTEST_START, "0");
+            marked[0] = true;
+        });
+        return marked[0];
     }
 
     public boolean socialTransferIncomeEnabled() {
-        return prefs.getBoolean(KEY_SOCIAL_INCOME, true);
+        return store.getBoolean(KEY_SOCIAL_INCOME, true);
     }
 
     public void setSocialTransferIncomeEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_SOCIAL_INCOME, enabled).apply();
+        store.update(properties -> properties.setProperty(KEY_SOCIAL_INCOME, Boolean.toString(enabled)));
     }
 
     public long lastEventAt() {
-        return prefs.getLong(KEY_LAST_EVENT_AT, 0L);
+        return store.getLong(KEY_LAST_EVENT_AT, 0L);
     }
 
     public long connectedAt() {
-        return prefs.getLong(KEY_CONNECTED_AT, 0L);
+        return store.getLong(KEY_CONNECTED_AT, 0L);
     }
 
     public long notificationConnectedAt() {
-        return prefs.getLong(KEY_NOTIFICATION_CONNECTED_AT, 0L);
+        return store.getLong(KEY_NOTIFICATION_CONNECTED_AT, 0L);
     }
 
     public long notificationDisconnectedAt() {
-        return prefs.getLong(KEY_NOTIFICATION_DISCONNECTED_AT, 0L);
+        return store.getLong(KEY_NOTIFICATION_DISCONNECTED_AT, 0L);
     }
 
     public long lastNotificationAt() {
-        return prefs.getLong(KEY_LAST_NOTIFICATION_AT, 0L);
+        return store.getLong(KEY_LAST_NOTIFICATION_AT, 0L);
     }
 
     public long disconnectedAt() {
-        return prefs.getLong(KEY_DISCONNECTED_AT, 0L);
+        return store.getLong(KEY_DISCONNECTED_AT, 0L);
     }
 
     public long lastGapMs() {
-        return prefs.getLong(KEY_GAP_MS, 0L);
+        return store.getLong(KEY_GAP_MS, 0L);
     }
 
     public synchronized boolean consumeFirstAfterGap() {
-        boolean value = prefs.getBoolean(KEY_FIRST_AFTER_GAP, false);
-        if (value) prefs.edit().putBoolean(KEY_FIRST_AFTER_GAP, false).apply();
-        return value;
+        boolean[] value = {false};
+        store.update(properties -> {
+            value[0] = Boolean.parseBoolean(properties.getProperty(KEY_FIRST_AFTER_GAP, "false"));
+            if (value[0]) properties.setProperty(KEY_FIRST_AFTER_GAP, "false");
+        });
+        return value[0];
     }
 
     public synchronized long consumeSelfTestStart() {
-        long start = prefs.getLong(KEY_SELFTEST_START, 0L);
-        if (start > 0) prefs.edit().putLong(KEY_SELFTEST_START, 0L).apply();
-        return start;
+        long[] value = {0L};
+        store.update(properties -> {
+            value[0] = parseLong(properties.getProperty(KEY_SELFTEST_START), 0L);
+            if (value[0] > 0) properties.setProperty(KEY_SELFTEST_START, "0");
+        });
+        return value[0];
     }
 
-    public synchronized long selfTestEventAt() {
-        return prefs.getLong(KEY_SELFTEST_EVENT, 0L);
+    public long selfTestEventAt() {
+        return store.getLong(KEY_SELFTEST_EVENT, 0L);
+    }
+
+    private static long parseLong(String value, long fallback) {
+        if (value == null) return fallback;
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 }

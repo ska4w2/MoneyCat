@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- 仅用于“记账已完成”本地提醒；拒绝后记账仍正常。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 无障碍采集需要在前台服务中保活，防止最近任务清理时连服务一起被杀。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <queries>
         <package android:name="com.tencent.mm" />
@@ -114,6 +117,9 @@
         <service
             android:name=".capture.AccessibilityCaptureService"
             android:exported="true"
+            android:foregroundServiceType="specialUse"
+            android:process=":capture"
+            android:stopWithTask="false"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -122,11 +128,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local accessibility capture of WeChat/Alipay payment pages; keep the service alive when tasks are cleared." />
         </service>
 
         <service
             android:name=".capture.NotificationCaptureListener"
             android:exported="true"
+            android:process=":capture"
+            android:stopWithTask="false"
             android:label="@string/notification_listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

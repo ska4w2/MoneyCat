@@ -5,7 +5,9 @@ public enum TransactionType {
     EXPENSE("EXPENSE", "支出"),
     INCOME("INCOME", "收入"),
     TRANSFER("TRANSFER", "转账"),
-    REFUND("REFUND", "退款");
+    REFUND("REFUND", "退款"),
+    ADJUSTMENT("ADJUSTMENT", "调整"),
+    UNKNOWN("UNKNOWN", "待判定");
 
     public final String wireName;
     public final String displayName;

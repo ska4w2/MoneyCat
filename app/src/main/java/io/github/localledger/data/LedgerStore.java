@@ -21,6 +21,7 @@ import java.util.Set;
 
 import io.github.localledger.config.AppConfig;
 import io.github.localledger.importing.ImportMerge;
+import io.github.localledger.importing.ImportPreview;
 import io.github.localledger.importing.ImportReconciler;
 import io.github.localledger.importing.ImportRow;
 import io.github.localledger.model.Account;
@@ -96,6 +97,10 @@ public final class LedgerStore implements AutoCloseable {
                     migrateV4ToV5();
                     version = 5;
                 }
+                if (version == 5) {
+                    migrateV5ToV6();
+                    version = 6;
+                }
                 if (version != AppConfig.DB_VERSION) {
                     throw new IllegalStateException("数据库版本 " + version + " 与当前 "
                             + AppConfig.DB_VERSION + " 不兼容；请保留账本并反馈");
@@ -148,6 +153,17 @@ public final class LedgerStore implements AutoCloseable {
         try {
             for (String sql : Schema.MIGRATE_4_TO_5) db.execSQL(sql);
             db.setVersion(5);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private void migrateV5ToV6() {
+        db.beginTransaction();
+        try {
+            for (String sql : Schema.MIGRATE_5_TO_6) db.execSQL(sql);
+            db.setVersion(6);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
@@ -816,12 +832,48 @@ public final class LedgerStore implements AutoCloseable {
                                                               List<AccountSourceRule> sourceRules,
                                                               List<MonthlyBudget> budgets,
                                                               List<ImportMerge> merges) {
+        return importCore(rows, accounts, adjustments, rules, sourceRules, budgets, merges,
+                null);
+    }
+
+    /** 有批次号与报告的导入；一条事务内写交易、批次明细和审计。 */
+    public synchronized Map<Long, Long> importStructured(ImportPreview preview) {
+        return importCore(preview.rows, preview.accounts, preview.adjustments, preview.rules,
+                preview.sourceRules, preview.budgets, preview.merges, preview);
+    }
+
+    private Map<Long, Long> importCore(List<ImportRow> rows, List<Account> accounts,
+                                       List<BalanceAdjustment> adjustments,
+                                       List<CategoryRule> rules,
+                                       List<AccountSourceRule> sourceRules,
+                                       List<MonthlyBudget> budgets,
+                                       List<ImportMerge> merges,
+                                       ImportPreview preview) {
         requireOpen();
         Map<Long, Long> idMap = new HashMap<>();
         if (rows == null) rows = Collections.emptyList();
         db.beginTransaction();
         try {
             long now = System.currentTimeMillis();
+            long batchId = 0L;
+            String batchNo = preview == null ? "" : preview.batchNo;
+            if (preview != null && batchNo != null && !batchNo.isEmpty()) {
+                ContentValues bv = new ContentValues();
+                bv.put("batch_no", batchNo);
+                bv.put("file_name", nullSafe(preview.fileName));
+                bv.put("file_sha256", nullSafe(preview.fileSha256));
+                bv.put("created_at", now);
+                bv.put("status", "COMMITTED");
+                bv.put("row_count", rows.size());
+                bv.put("report_json", reportJson(preview));
+                batchId = db.insertOrThrow("import_batches", null, bv);
+                ContentValues av = new ContentValues();
+                av.put("batch_id", batchId);
+                av.put("action", "IMPORT");
+                av.put("detail", "rows=" + rows.size());
+                av.put("created_at", now);
+                db.insertOrThrow("audit_log", null, av);
+            }
             Map<Long, Long> accountMap = importAccountsInternal(accounts, now);
             importAdjustmentsInternal(adjustments, accountMap, now);
             importRulesInternal(rules, now);
@@ -842,13 +894,28 @@ public final class LedgerStore implements AutoCloseable {
                 transaction.transferToAccountId = mapAccount(
                         transaction.transferToAccountId, accountMap);
                 if (transaction.accountId == null
-                        && transaction.type != TransactionType.TRANSFER) {
+                        && transaction.type != TransactionType.TRANSFER
+                        && preview == null) {
                     transaction.accountId = fallbackAccountId;
                 }
+                transaction.importBatchId = batchId;
                 if (transaction.createdAt <= 0) transaction.createdAt = now;
                 if (transaction.updatedAt <= 0) transaction.updatedAt = now;
                 long newId = db.insertOrThrow("transactions", null,
                         transactionValues(transaction, true));
+                if (batchId > 0) {
+                    ContentValues iv = new ContentValues();
+                    iv.put("batch_id", batchId);
+                    iv.put("transaction_id", newId);
+                    iv.put("sheet_name", row.sheetName == null ? "" : row.sheetName);
+                    iv.put("source_row", row.sourceRow);
+                    iv.put("external_ref", row.externalRef == null ? "" : row.externalRef);
+                    iv.put("outcome", row.transaction.status == null ? "IMPORTED"
+                            : row.transaction.status.wireName);
+                    iv.put("message", row.transaction.statsReason == null ? "" : row.transaction.statsReason);
+                    iv.put("created_at", now);
+                    db.insertOrThrow("import_items", null, iv);
+                }
                 transaction.id = newId;
                 transaction.linkedExpenseId = linkedExpense;
                 if (oldId > 0) idMap.put(oldId, newId);
@@ -870,13 +937,73 @@ public final class LedgerStore implements AutoCloseable {
                 } else {
                     transaction.linkedExpenseId = mapped;
                 }
-                transaction.updatedAt = System.currentTimeMillis();
+                transaction.updatedAt = now;
                 db.update("transactions", transactionValues(transaction, false),
                         "id=?", new String[]{String.valueOf(transaction.id)});
             }
             applyImportMergesInternal(merges, now);
             db.setTransactionSuccessful();
             return idMap;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static String reportJson(ImportPreview p) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("batch_no", p.batchNo);
+            o.put("file_name", p.fileName);
+            o.put("parsed_rows", p.parsedRows);
+            o.put("importable_rows", p.importableRows);
+            o.put("duplicate_rows", p.duplicateRows);
+            o.put("error_rows", p.errorRows);
+            o.put("pending_breakdown", new org.json.JSONObject(p.pendingBreakdown));
+            o.put("notes", new org.json.JSONArray(p.notes));
+            o.put("errors", new org.json.JSONArray(p.errors));
+        } catch (org.json.JSONException ignored) { }
+        return o.toString();
+    }
+
+    /** 撤销整批导入；之后被人工改过的交易不会被悄悄删除。 */
+    public synchronized int rollbackImportBatch(long batchId) {
+        requireOpen();
+        db.beginTransaction();
+        try {
+            List<Long> txns = new ArrayList<>();
+            long createdAt = 0L;
+            try (Cursor c = db.rawQuery("SELECT transaction_id, created_at FROM import_items WHERE batch_id=?",
+                    new String[]{String.valueOf(batchId)})) {
+                while (c.moveToNext()) {
+                    if (!c.isNull(0)) txns.add(c.getLong(0));
+                    createdAt = Math.max(createdAt, c.getLong(1));
+                }
+            }
+            for (Long id : txns) {
+                Transaction t = findTransaction(id);
+                if (t == null) continue;
+                if (t.updatedAt > createdAt) throw new IllegalStateException("批次内交易已被修改，不能整批撤销");
+            }
+            for (Long id : txns) {
+                try (Cursor c = db.rawQuery("SELECT id FROM transactions WHERE linked_expense_id=? AND id NOT IN "
+                        + "(SELECT transaction_id FROM import_items WHERE batch_id=?)",
+                        new String[]{String.valueOf(id), String.valueOf(batchId)})) {
+                    if (c.moveToFirst()) throw new IllegalStateException("批次外退款已关联，不能整批撤销");
+                }
+                db.delete("transaction_sources", "transaction_id=?", new String[]{String.valueOf(id)});
+                db.delete("transactions", "id=?", new String[]{String.valueOf(id)});
+            }
+            ContentValues values = new ContentValues();
+            values.put("status", "ROLLED_BACK");
+            db.update("import_batches", values, "id=?", new String[]{String.valueOf(batchId)});
+            ContentValues audit = new ContentValues();
+            audit.put("batch_id", batchId);
+            audit.put("action", "ROLLBACK");
+            audit.put("detail", "rows=" + txns.size());
+            audit.put("created_at", System.currentTimeMillis());
+            db.insertOrThrow("audit_log", null, audit);
+            db.setTransactionSuccessful();
+            return txns.size();
         } finally {
             db.endTransaction();
         }

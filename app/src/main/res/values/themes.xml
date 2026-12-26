@@ -18,7 +18,7 @@
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:textColorSecondary">@color/muted</item>
         <item name="android:textColorHint">@color/muted</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFamily">@font/unifont</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.Ledger.Dialog</item>
         <item name="android:alertDialogTheme">@style/ThemeOverlay.Ledger.Dialog</item>
@@ -61,12 +61,14 @@
 
     <style name="Text.Body" parent="">
         <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/ink</item>
         <item name="android:lineSpacingExtra">3dp</item>
     </style>
 
     <style name="Text.Meta" parent="">
         <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/muted</item>
         <item name="android:lineSpacingExtra">3dp</item>
     </style>
@@ -79,7 +81,7 @@
 
     <style name="Text.HeroLabel" parent="">
         <item name="android:textSize">13sp</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFamily">@font/unifont</item>
         <item name="android:textColor">@color/hero_subtitle</item>
     </style>
 
@@ -91,12 +93,14 @@
 
     <style name="Text.HeroLine" parent="">
         <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/hero_title</item>
         <item name="android:lineSpacingExtra">3dp</item>
     </style>
 
     <style name="Text.HeroMeta" parent="">
         <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/hero_subtitle</item>
         <item name="android:lineSpacingExtra">2dp</item>
     </style>
@@ -166,20 +170,21 @@
         <item name="android:textColor">@color/accent_ink</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/unifont</item>
         <item name="android:minHeight">@dimen/control_min_height</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 
     <style name="Input.Label" parent="">
         <item name="android:textSize">12sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/unifont</item>
         <item name="android:textColor">@color/muted</item>
         <item name="android:letterSpacing">0.02</item>
         <item name="android:paddingBottom">6dp</item>
     </style>
 
     <style name="Input.Field" parent="Widget.AppCompat.EditText">
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:background">@drawable/bg_input</item>
         <item name="backgroundTint">@null</item>
         <item name="android:backgroundTint">@null</item>

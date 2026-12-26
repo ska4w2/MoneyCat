@@ -28,7 +28,7 @@
                 android:layout_height="38dp"
                 android:contentDescription="@null"
                 android:padding="2dp"
-                android:src="@drawable/ic_cat_mark"
+                android:src="@drawable/ic_paw_mark"
                 app:tint="@color/accent" />
 
             <TextView
@@ -65,7 +65,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
                     android:text="@string/theme_day"
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
@@ -100,7 +100,7 @@
                         android:id="@+id/hero_date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif"
+                        android:fontFamily="@font/unifont"
                         android:textColor="@color/hero_subtitle"
                         android:textSize="12sp" />
 
@@ -143,21 +143,30 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="@font/unifont"
                         android:gravity="center"
                         android:lineSpacingExtra="2dp"
                         android:text="@string/home_companion_message"
                         android:textColor="@color/accent_ink"
                         android:textSize="11sp" />
 
-                    <ImageView
-                        android:id="@+id/hero_companion"
+                    <FrameLayout
                         android:layout_width="108dp"
                         android:layout_height="174dp"
-                        android:layout_marginTop="-2dp"
-                        android:contentDescription="@string/home_companion_desc"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_cat_mark" />
+                        android:layout_marginTop="-2dp">
+                        <ImageView
+                            android:id="@+id/hero_companion"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/home_companion_desc"
+                            android:scaleType="fitCenter" />
+                        <io.github.localledger.ui.CoinView
+                            android:id="@+id/hero_coin_spin"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter" />
+                    </FrameLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -195,7 +204,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
+                    android:drawableStart="@drawable/dot_expense"
+                    android:drawablePadding="6dp"
                     android:text="@string/home_expense_label"
                     android:textColor="@color/expense"
                     android:textSize="12sp" />
@@ -214,13 +225,6 @@
                     android:textColor="@color/expense"
                     android:textSize="20sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="@string/home_expense_note"
-                    android:textColor="@color/muted"
-                    android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -235,7 +239,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
+                    android:drawableStart="@drawable/dot_income"
+                    android:drawablePadding="6dp"
                     android:text="@string/home_income_label"
                     android:textColor="@color/income"
                     android:textSize="12sp" />
@@ -254,13 +260,6 @@
                     android:textColor="@color/income"
                     android:textSize="20sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="@string/home_income_note"
-                    android:textColor="@color/muted"
-                    android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -293,7 +292,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_pill"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/unifont"
                     android:paddingStart="8dp"
                     android:paddingTop="3dp"
                     android:paddingEnd="8dp"
@@ -320,22 +319,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/unifont"
                 android:textColor="@color/ink"
                 android:textSize="14sp" />
 
-            <ProgressBar
+            <io.github.localledger.ui.PixelBudgetBar
                 android:id="@+id/balance_budget_progress"
-                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="8dp"
+                android:layout_height="12dp"
                 android:layout_marginTop="10dp"
-                android:background="@color/budget_track"
-                android:indeterminate="false"
+                android:background="@null"
                 android:max="1000"
-                android:progress="0"
-                android:progressBackgroundTint="@color/budget_track"
-                android:progressTint="@color/accent" />
+                android:progress="0" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -426,7 +421,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_pill_warn"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="@font/unifont"
                         android:paddingStart="8dp"
                         android:paddingTop="3dp"
                         android:paddingEnd="8dp"
@@ -734,6 +729,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:textAppearance="@style/Text.Body" />
+
+            <TextView
+                android:id="@+id/status_accessibility_tip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/main_accessibility_recover_hint"
+                android:textColor="@color/amber"
+                android:textAppearance="@style/Text.Meta"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/status_notification"

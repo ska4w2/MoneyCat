@@ -124,6 +124,11 @@ public final class TransactionAdapter extends RecyclerView.Adapter<TransactionAd
                 return "+¥" + value;
             case REFUND:
                 return "+¥" + value;
+            case ADJUSTMENT:
+                return (transaction.transferDirection != null
+                        && "IN".equals(transaction.transferDirection) ? "+¥" : "-¥") + value;
+            case UNKNOWN:
+                return "待判定 ¥" + value;
             case TRANSFER:
                 return "¥" + value + "（转账）";
             case EXPENSE:
@@ -139,7 +144,10 @@ public final class TransactionAdapter extends RecyclerView.Adapter<TransactionAd
             case REFUND:
                 return R.color.green;
             case TRANSFER:
+            case ADJUSTMENT:
                 return R.color.muted;
+            case UNKNOWN:
+                return R.color.amber;
             default:
                 return R.color.ink;
         }

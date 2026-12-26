@@ -12,6 +12,10 @@ public final class ImportRow {
     public final List<SourceSnapshot> sources;
     /** 官方账单单号等稳定外部标识；没有时为空。 */
     public final String externalRef;
+    public String sheetName = "";
+    public int sourceRow;
+    public boolean hidden;
+    public String classificationSource = "";
 
     public ImportRow(Transaction transaction, List<SourceSnapshot> sources, String externalRef) {
         this.transaction = transaction;

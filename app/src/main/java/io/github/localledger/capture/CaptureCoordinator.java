@@ -48,6 +48,7 @@ public final class CaptureCoordinator {
     private static final long DEBOUNCE_MS = 250L;
     private static final long STABILITY_MS = 220L;
     private static final long STABILITY_RETRY_MS = 180L;
+    private static final long EMPTY_OCR_CONFIRM_MS = 260L;
 
     private final AccessibilityService service;
     private final CaptureState captureState;
@@ -83,12 +84,17 @@ public final class CaptureCoordinator {
     private String pendingActivityCandidate = "";
     private int pendingActivityWindowId = -1;
     private AccessibilityNodeInfo pendingSourceRoot;
-    private Transaction sessionTransaction;
+    private volatile Transaction sessionTransaction;
     private Confirmation pendingConfirmation;
     private int stabilityRetries;
+    private String paymentEvidencePackage = "";
+    private String paymentEvidenceClass = "";
+    private long paymentEvidenceAt;
+    private EmptyOcrCandidate pendingEmptyOcr;
 
     private final Runnable debounceTask = this::processPending;
     private final Runnable confirmationTask = this::confirmStable;
+    private final Runnable emptyOcrTask = this::confirmEmptyOcr;
 
     public CaptureCoordinator(AccessibilityService service, LedgerStore store,
                               CaptureState captureState, OcrEngine ocr) {
@@ -141,6 +147,14 @@ public final class CaptureCoordinator {
             }
             chatPage = false;
         }
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && CapturePolicy.isPaymentWindowEvidence(packageName, safeClass)) {
+            paymentEvidencePackage = packageName;
+            paymentEvidenceClass = safeClass;
+            paymentEvidenceAt = now;
+            trace.recordIfCollecting("PAYMENT_WINDOW_EVIDENCE", packageName, safeClass,
+                    "window_id=" + windowId);
+        }
         replacePendingSourceRoot(sourceRoot);
         if (looksLikeActivityClass(safeClass)) {
             pendingActivityCandidate = safeClass;
@@ -169,6 +183,10 @@ public final class CaptureCoordinator {
         pendingText = "";
         pendingActivityCandidate = "";
         pendingActivityWindowId = -1;
+        clearEmptyOcrCandidate();
+        paymentEvidencePackage = "";
+        paymentEvidenceClass = "";
+        paymentEvidenceAt = 0L;
         forceNewSession = true;
         chatPage = false;
         accessibilityRecorded = false;
@@ -193,6 +211,10 @@ public final class CaptureCoordinator {
         pendingText = "";
         pendingActivityCandidate = "";
         pendingActivityWindowId = -1;
+        clearEmptyOcrCandidate();
+        paymentEvidencePackage = "";
+        paymentEvidenceClass = "";
+        paymentEvidenceAt = 0L;
         accessibilityRecorded = false;
         ocrTriggered = false;
         currentPageIsPayment = false;
@@ -268,8 +290,10 @@ public final class CaptureCoordinator {
             currentPageIsPayment = false;
             stabilityRetries = 0;
             clearPendingSource();
+            if (signal.emptyText) maybeScheduleEmptyOcr(eventPackage, activity, snapshot);
             return;
         }
+        clearEmptyOcrCandidate();
         ParsedFields parsed = parser.parse(snapshot.allText(), signal, snapshot.capturedAtEpoch);
         traceParsed("PARSED", eventPackage, activity, snapshot, signal, parsed);
         if (CapturePolicy.shouldIgnoreSocialIncome(parsed.type,
@@ -431,6 +455,67 @@ public final class CaptureCoordinator {
         clearPendingSource();
     }
 
+    private void clearEmptyOcrCandidate() {
+        main.removeCallbacks(emptyOcrTask);
+        pendingEmptyOcr = null;
+    }
+
+    private void maybeScheduleEmptyOcr(String packageName, String activityClass, PageSnapshot snapshot) {
+        if (chatPage || ocrTriggered || snapshot == null || !snapshot.empty()) return;
+        long age = System.currentTimeMillis() - paymentEvidenceAt;
+        if (!CapturePolicy.allowEmptyTextOcr(true, packageName, activityClass,
+                paymentEvidencePackage, paymentEvidenceClass, age, ocrTriggered,
+                CaptureStatus.screenshotCapable(service))) return;
+        if (pendingEmptyOcr != null && pendingEmptyOcr.windowId == snapshot.windowId
+                && pendingEmptyOcr.generation == generation
+                && pendingEmptyOcr.sessionId.equals(sessionId)) return;
+        EmptyOcrCandidate candidate = new EmptyOcrCandidate(packageName, activityClass,
+                snapshot.windowId, generation, sessionId);
+        pendingEmptyOcr = candidate;
+        trace.recordIfCollecting("EMPTY_OCR_CANDIDATE", packageName, activityClass,
+                "evidence_class=" + paymentEvidenceClass + ";evidence_age_ms=" + age
+                        + ";window_id=" + snapshot.windowId);
+        main.removeCallbacks(emptyOcrTask);
+        main.postDelayed(emptyOcrTask, EMPTY_OCR_CONFIRM_MS);
+    }
+
+    /**
+     * 空树候选的第二次读取。只有同一包、同一代次、同一窗口仍为空，且支付窗口证据还没
+     * 过期时才启动一次截图+OCR；不把空文本直接当支付成功，也不写占位交易。
+     */
+    private void confirmEmptyOcr() {
+        EmptyOcrCandidate candidate = pendingEmptyOcr;
+        pendingEmptyOcr = null;
+        if (candidate == null) return;
+        long age = System.currentTimeMillis() - paymentEvidenceAt;
+        if (chatPage || ocrTriggered || candidate.generation != generation
+                || !candidate.sessionId.equals(sessionId) || !candidate.packageName.equals(currentPackage)
+                || candidate.windowId != currentWindowId
+                || !CapturePolicy.allowEmptyTextOcr(true, candidate.packageName, candidate.activityClass,
+                paymentEvidencePackage, paymentEvidenceClass, age, ocrTriggered,
+                CaptureStatus.screenshotCapable(service))) {
+            trace.recordIfCollecting("EMPTY_OCR_DISCARDED", currentPackage, currentActivityClass,
+                    "context_or_evidence_changed");
+            return;
+        }
+        WindowSurvey survey = NodeSnapshotter.captureWindows(service, candidate.packageName,
+                "", "", candidate.activityClass, null);
+        PageSnapshot snapshot = survey.primary;
+        if (snapshot == null || snapshot.windowId != candidate.windowId || !snapshot.empty()
+                || !survey.targetForeground) {
+            trace.recordIfCollecting("EMPTY_OCR_DISCARDED", candidate.packageName,
+                    candidate.activityClass, "second_read_changed");
+            return;
+        }
+        trace.recordIfCollecting("EMPTY_OCR_CONFIRMED", candidate.packageName,
+                candidate.activityClass, "evidence_class=" + paymentEvidenceClass + ";window_id="
+                        + candidate.windowId);
+        if (!triggerOcr(null, null, snapshot, null, candidate.activityClass)) {
+            trace.recordIfCollecting("EMPTY_OCR_DISCARDED", candidate.packageName,
+                    candidate.activityClass, "ocr_not_started");
+        }
+    }
+
     private void retryConfirmation(Confirmation expected, PageSnapshot snapshot,
                                    ParsedFields parsed, WindowSurvey survey, String reason) {
         if (chatPage || !expected.packageName.equals(currentPackage)
@@ -562,7 +647,7 @@ public final class CaptureCoordinator {
             Log.e(TAG, "takeScreenshot failed", ex);
             trace.recordIfCollecting("SCREENSHOT_THREW", context.packageName, context.activityClass,
                     ex.getClass().getSimpleName());
-            if (isStillOnCapture(context)) {
+            if (isStillOnCapture(context) && transaction != null) {
                 pipeline.recordOcrFailure(transaction,
                         failureSource(context, ChannelStatus.CAPTURE_FAILED, "screenshot_throw"),
                         ex.getMessage());
@@ -581,10 +666,12 @@ public final class CaptureCoordinator {
                 "status=" + status.wireName + ";error=" + errorCode);
         try {
             if (isStillOnCapture(context)) {
-                SourceSnapshot failure = failureSource(context, status,
-                        "screenshot_error_" + errorCode);
-                pipeline.recordOcrFailure(job.transaction, failure,
-                        "screenshot_error_" + errorCode);
+                if (job.transaction != null) {
+                    SourceSnapshot failure = failureSource(context, status,
+                            "screenshot_error_" + errorCode);
+                    pipeline.recordOcrFailure(job.transaction, failure,
+                            "screenshot_error_" + errorCode);
+                }
             } else {
                 trace.recordIfCollecting("SCREENSHOT_FAILURE_DISCARDED", context.packageName,
                         context.activityClass, "window_changed");
@@ -636,7 +723,7 @@ public final class CaptureCoordinator {
                     context.activityClass, ex.getClass().getSimpleName());
             accepted = false;
             try {
-                if (isStillOnCapture(context)) {
+                if (isStillOnCapture(context) && job.transaction != null) {
                     pipeline.recordOcrFailure(job.transaction,
                             failureSource(context, ChannelStatus.CAPTURE_FAILED, "freeze_failed"),
                             "freeze_failed:" + ex.getMessage());
@@ -692,7 +779,7 @@ public final class CaptureCoordinator {
             if (!result.success) {
                 trace.recordIfCollecting("OCR_FAILED", context.packageName, context.activityClass,
                         "engine_failure");
-                if (isStillOnCapture(context)) {
+                if (isStillOnCapture(context) && job.transaction != null) {
                     pipeline.recordOcrFailure(job.transaction,
                             failureSource(context, ChannelStatus.CAPTURE_FAILED,
                                     "ocr_failed:" + result.error), result.error);
@@ -742,6 +829,11 @@ public final class CaptureCoordinator {
             source = withMeta(source, "memory_delta_kb", memoryDeltaKb);
             Transaction updated = pipeline.recordOcr(job.transaction, parsed, signal, source,
                     job.expectedCents);
+            if (job.transaction == null && updated != null) {
+                // 空树 OCR 已生成交易；同一会话后续即便出现可读无障碍文本，也不能再记一笔。
+                sessionTransaction = updated;
+                accessibilityRecorded = true;
+            }
             if (trace.isCollecting()) {
                 JSONObject extra = new JSONObject();
                 try {
@@ -975,6 +1067,7 @@ public final class CaptureCoordinator {
     public void shutdown() {
         main.removeCallbacks(debounceTask);
         main.removeCallbacks(confirmationTask);
+        main.removeCallbacks(emptyOcrTask);
         clearPendingSource();
         trace.record("COORDINATOR_SHUTDOWN", currentPackage, currentActivityClass, "shutdown");
         ocrInFlight.set(false);
@@ -1025,6 +1118,23 @@ public final class CaptureCoordinator {
             this.merchant = parsed.merchant;
             this.eventClassName = eventClassName == null ? "" : eventClassName;
             this.eventText = eventText == null ? "" : eventText;
+        }
+    }
+
+    private static final class EmptyOcrCandidate {
+        final String packageName;
+        final String activityClass;
+        final int windowId;
+        final long generation;
+        final String sessionId;
+
+        EmptyOcrCandidate(String packageName, String activityClass, int windowId,
+                           long generation, String sessionId) {
+            this.packageName = packageName == null ? "" : packageName;
+            this.activityClass = activityClass == null ? "" : activityClass;
+            this.windowId = windowId;
+            this.generation = generation;
+            this.sessionId = sessionId == null ? "" : sessionId;
         }
     }
 

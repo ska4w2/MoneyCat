@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.localledger'
         minSdk 30
         targetSdk 35
-        versionCode 16
-        versionName '0.7.1-stage3'
+        versionCode 23
+        versionName '0.8.5-stage3'
         buildConfigField 'int', 'STAGE', '1'
         buildConfigField 'int', 'RULE_VERSION', '4'
     }

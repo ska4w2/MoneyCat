@@ -7,6 +7,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Map;
+import java.util.Properties;
+
 import io.github.localledger.util.Sanitizer;
 import io.github.localledger.util.TimeUtils;
 
@@ -24,10 +27,24 @@ public final class CaptureTrace {
     private static final String KEY_INCLUDE_SUMMARY = "include_sanitized_summary";
     private static final String KEY_VERBOSE_CAPTURE = "verbose_capture";
 
-    private final SharedPreferences prefs;
+    private final ProcessStateFile store;
 
     public CaptureTrace(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        store = new ProcessStateFile(context, "capture_trace");
+        migrateLegacy(context);
+    }
+
+    private void migrateLegacy(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Map<String, ?> all = prefs.getAll();
+        Properties seed = new Properties();
+        for (Map.Entry<String, ?> entry : all.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                seed.setProperty(entry.getKey(), String.valueOf(entry.getValue()));
+            }
+        }
+        if (!seed.isEmpty()) store.initialize(seed);
     }
 
     public synchronized void record(String stage, String packageName, String className,
@@ -39,20 +56,6 @@ public final class CaptureTrace {
                                     String reason, JSONObject extra) {
         long now = System.currentTimeMillis();
         try {
-            JSONArray entries = readEntries();
-            if (entries.length() > 0) {
-                JSONObject last = entries.optJSONObject(entries.length() - 1);
-                if (last != null && now - last.optLong("t", 0L) < COLLAPSE_WINDOW_MS
-                        && stage.equals(last.optString("stage"))
-                        && packageAlias(packageName).equals(last.optString("pkg"))
-                        && safe(className).equals(last.optString("cls"))
-                        && safe(reason).equals(last.optString("reason"))) {
-                    last.put("repeat", last.optInt("repeat", 1) + 1);
-                    last.put("last_t", now);
-                    save(entries);
-                    return;
-                }
-            }
             JSONObject entry = new JSONObject();
             entry.put("t", now);
             entry.put("time", TimeUtils.iso(now));
@@ -68,7 +71,27 @@ public final class CaptureTrace {
                     entry.put(key, extra.get(key));
                 }
             }
-            save(appendBounded(entries, entry, CAPACITY));
+            store.update(properties -> {
+                try {
+                    JSONArray entries = readEntries(properties);
+                    if (entries.length() > 0) {
+                        JSONObject last = entries.optJSONObject(entries.length() - 1);
+                        if (last != null && now - last.optLong("t", 0L) < COLLAPSE_WINDOW_MS
+                                && stage.equals(last.optString("stage"))
+                                && packageAlias(packageName).equals(last.optString("pkg"))
+                                && safe(className).equals(last.optString("cls"))
+                                && safe(reason).equals(last.optString("reason"))) {
+                            last.put("repeat", last.optInt("repeat", 1) + 1);
+                            last.put("last_t", now);
+                            save(properties, entries);
+                            return;
+                        }
+                    }
+                    save(properties, appendBounded(entries, entry, CAPACITY));
+                } catch (JSONException ignored) {
+                    // 单条诊断格式异常时丢弃这条，不影响采集主流程。
+                }
+            });
         } catch (JSONException ignored) {
             // 诊断失败不能影响采集/记账主流程。
         }
@@ -84,15 +107,16 @@ public final class CaptureTrace {
     }
 
     /**
-     * 用户持久开启的“详细采集诊断”。它是普通 SharedPreferences 开关，不依赖 120 秒排查
-     * 窗口；仍只记录阶段、类名、布尔值、长度、错误码和可选脱敏摘要，不保存截图或通知正文。
+     * 用户持久开启的“详细采集诊断”。它是普通开关，不依赖 120 秒排查窗口；
+     * 仍只记录阶段、类名、布尔值、长度、错误码和可选脱敏摘要，不保存截图或通知正文。
      */
     public boolean verboseCaptureEnabled() {
-        return prefs.getBoolean(KEY_VERBOSE_CAPTURE, false);
+        return store.getBoolean(KEY_VERBOSE_CAPTURE, false);
     }
 
     public void setVerboseCaptureEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_VERBOSE_CAPTURE, enabled).apply();
+        store.update(properties ->
+                properties.setProperty(KEY_VERBOSE_CAPTURE, Boolean.toString(enabled)));
     }
 
     /** 持久诊断开关或一次 120 秒真实支付排查，任一开启即可写入链路阶段。 */
@@ -110,11 +134,11 @@ public final class CaptureTrace {
     }
 
     public boolean isArmed() {
-        return prefs.getLong(KEY_ARMED_UNTIL, 0L) > System.currentTimeMillis();
+        return store.getLong(KEY_ARMED_UNTIL, 0L) > System.currentTimeMillis();
     }
 
     public long armedUntil() {
-        return prefs.getLong(KEY_ARMED_UNTIL, 0L);
+        return store.getLong(KEY_ARMED_UNTIL, 0L);
     }
 
     public long remainingMs(long now) {
@@ -123,27 +147,29 @@ public final class CaptureTrace {
 
     /** 开始一次 120 秒真实支付排查，并清空上一次排查记录。 */
     public synchronized void beginPaymentTrace(long now) {
-        prefs.edit()
-                .putLong(KEY_ARMED_UNTIL, now + PAYMENT_TRACE_WINDOW_MS)
-                .putString(KEY_ENTRIES, "[]")
-                .apply();
+        store.update(properties -> {
+            properties.setProperty(KEY_ARMED_UNTIL,
+                    Long.toString(now + PAYMENT_TRACE_WINDOW_MS));
+            properties.setProperty(KEY_ENTRIES, "[]");
+        });
         record("TRACE_START", "", "", "window_ms=" + PAYMENT_TRACE_WINDOW_MS);
     }
 
     public synchronized void stopPaymentTrace() {
-        prefs.edit().putLong(KEY_ARMED_UNTIL, 0L).apply();
+        store.update(properties -> properties.setProperty(KEY_ARMED_UNTIL, "0"));
     }
 
     public synchronized void resetEntries() {
-        prefs.edit().putString(KEY_ENTRIES, "[]").apply();
+        store.update(properties -> properties.setProperty(KEY_ENTRIES, "[]"));
     }
 
     public boolean includeSanitizedSummary() {
-        return prefs.getBoolean(KEY_INCLUDE_SUMMARY, false);
+        return store.getBoolean(KEY_INCLUDE_SUMMARY, false);
     }
 
     public void setIncludeSanitizedSummary(boolean include) {
-        prefs.edit().putBoolean(KEY_INCLUDE_SUMMARY, include).apply();
+        store.update(properties ->
+                properties.setProperty(KEY_INCLUDE_SUMMARY, Boolean.toString(include)));
     }
 
     /**
@@ -157,23 +183,31 @@ public final class CaptureTrace {
     }
 
     public synchronized JSONArray snapshotEntries() {
-        return readEntries();
+        return readEntries(store.getString(KEY_ENTRIES, "[]"));
     }
 
     public String summaryText() {
         return snapshotEntries().toString();
     }
 
-    private JSONArray readEntries() {
+    private static JSONArray readEntries(Properties properties) {
         try {
-            return new JSONArray(prefs.getString(KEY_ENTRIES, "[]"));
+            return new JSONArray(properties.getProperty(KEY_ENTRIES, "[]"));
         } catch (JSONException ex) {
             return new JSONArray();
         }
     }
 
-    private void save(JSONArray entries) {
-        prefs.edit().putString(KEY_ENTRIES, entries.toString()).apply();
+    private static JSONArray readEntries(String value) {
+        try {
+            return new JSONArray(value);
+        } catch (JSONException ex) {
+            return new JSONArray();
+        }
+    }
+
+    private static void save(Properties properties, JSONArray entries) {
+        properties.setProperty(KEY_ENTRIES, entries.toString());
     }
 
     public static JSONArray appendBounded(JSONArray source, JSONObject entry, int cap) {

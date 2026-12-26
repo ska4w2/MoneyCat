@@ -3,7 +3,7 @@ package io.github.localledger.config;
 /** 阶段 1 集中参数。改这些值必须同步 docs/CALIBRATION.md 和规则版本。 */
 public final class AppConfig {
     public static final String DB_NAME = "ledger.db";
-    public static final int DB_VERSION = 5;
+    public static final int DB_VERSION = 6;
     public static final String PREFS = "ledger_prefs";
     public static final String KEY_ALIAS = "ledger_db_key_v1";
     public static final String KEY_WRAP_PREF = "db_key_wrapped_v1";

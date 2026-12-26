@@ -21,6 +21,9 @@ public final class ParseResult {
     public final List<CategoryRule> rules;
     public final List<AccountSourceRule> sourceRules;
     public final List<MonthlyBudget> budgets;
+    public String fileName = "";
+    public String fileSha256 = "";
+    public final List<String> warnings = new ArrayList<>();
 
     public ParseResult(ImportFormat format, List<ImportRow> candidates, int ignoredRows,
                        List<String> errors) {

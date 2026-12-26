@@ -230,13 +230,23 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <ImageView
-                android:id="@+id/stats_coin"
+            <FrameLayout
                 android:layout_width="112dp"
                 android:layout_height="188dp"
-                android:layout_marginStart="2dp"
-                android:contentDescription="@string/home_companion_desc"
-                android:scaleType="fitCenter" />
+                android:layout_marginStart="2dp">
+                <ImageView
+                    android:id="@+id/stats_coin"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/home_companion_desc"
+                    android:scaleType="fitCenter" />
+                <io.github.localledger.ui.CoinView
+                    android:id="@+id/stats_coin_spin"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter" />
+            </FrameLayout>
         </LinearLayout>
 
         <LinearLayout

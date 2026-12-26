@@ -39,6 +39,20 @@ public final class Transaction {
     public boolean excludeFromStats;
     public int ruleVersion = 1;
     public String note = "";
+    /** 导入/人工解释为何计入或排除统计；不改变金额。 */
+    public String statsReason = "";
+    /** 分类和性质由哪条规则确定，例如 USER、SERIAL、KEYWORD、DEFAULT。 */
+    public String classificationSource = "";
+    public String originalCategory = "";
+    public String transferScope = "";
+    public String pairState = "";
+    public String refundPolicy = "LINK";
+    public long importBatchId;
+    public long classificationRuleId = -1L;
+    public String externalTxnNo = "";
+    public String accountHint = "";
+    public String fromAccountHint = "";
+    public String toAccountHint = "";
     public long createdAt;
     public long updatedAt;
 
@@ -90,6 +104,18 @@ public final class Transaction {
         copy.excludeFromStats = excludeFromStats;
         copy.ruleVersion = ruleVersion;
         copy.note = note;
+        copy.statsReason = statsReason;
+        copy.classificationSource = classificationSource;
+        copy.originalCategory = originalCategory;
+        copy.transferScope = transferScope;
+        copy.pairState = pairState;
+        copy.refundPolicy = refundPolicy;
+        copy.importBatchId = importBatchId;
+        copy.classificationRuleId = classificationRuleId;
+        copy.externalTxnNo = externalTxnNo;
+        copy.accountHint = accountHint;
+        copy.fromAccountHint = fromAccountHint;
+        copy.toAccountHint = toAccountHint;
         copy.createdAt = createdAt;
         copy.updatedAt = updatedAt;
         copy.predictedCategory = predictedCategory;

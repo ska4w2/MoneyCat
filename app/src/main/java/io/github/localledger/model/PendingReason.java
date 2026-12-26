@@ -13,7 +13,11 @@ public enum PendingReason {
     MANUAL_REVIEW("MANUAL_REVIEW", "需要人工核对"),
     MISSING_ACCOUNT("MISSING_ACCOUNT", "未确定账户"),
     SOURCE_ACCOUNT_UNMAPPED("SOURCE_ACCOUNT_UNMAPPED", "通知来源未匹配账户"),
-    SOURCE_ACCOUNT_AMBIGUOUS("SOURCE_ACCOUNT_AMBIGUOUS", "通知来源匹配到多个账户");
+    SOURCE_ACCOUNT_AMBIGUOUS("SOURCE_ACCOUNT_AMBIGUOUS", "通知来源匹配到多个账户"),
+    UNKNOWN_CATEGORY("UNKNOWN_CATEGORY", "分类未确定"),
+    UNKNOWN_NATURE("UNKNOWN_NATURE", "交易性质未确定"),
+    AMBIGUOUS_TRANSFER("AMBIGUOUS_TRANSFER", "转账配对不唯一"),
+    MISSING_DATE("MISSING_DATE", "日期缺失");
 
     public final String wireName;
     public final String displayName;

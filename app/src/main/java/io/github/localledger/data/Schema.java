@@ -61,6 +61,18 @@ final class Schema {
                     + "exclude_from_stats INTEGER NOT NULL DEFAULT 0,"
                     + "rule_version INTEGER NOT NULL DEFAULT 1,"
                     + "note TEXT NOT NULL DEFAULT '',"
+                    + "stats_reason TEXT NOT NULL DEFAULT '',"
+                    + "classification_source TEXT NOT NULL DEFAULT '',"
+                    + "original_category TEXT NOT NULL DEFAULT '',"
+                    + "transfer_scope TEXT NOT NULL DEFAULT '',"
+                    + "pair_state TEXT NOT NULL DEFAULT '',"
+                    + "refund_policy TEXT NOT NULL DEFAULT 'LINK',"
+                    + "import_batch_id INTEGER NOT NULL DEFAULT 0,"
+                    + "classification_rule_id INTEGER NOT NULL DEFAULT -1,"
+                    + "external_txn_no TEXT NOT NULL DEFAULT '',"
+                    + "account_hint TEXT NOT NULL DEFAULT '',"
+                    + "from_account_hint TEXT NOT NULL DEFAULT '',"
+                    + "to_account_hint TEXT NOT NULL DEFAULT '',"
                     + "created_at INTEGER NOT NULL,"
                     + "updated_at INTEGER NOT NULL"
                     + ")",
@@ -184,6 +196,73 @@ final class Schema {
                     + "created_at INTEGER NOT NULL,"
                     + "updated_at INTEGER NOT NULL"
                     + ")"
+    };
+
+    /** v5→v6：导入审计、规则来源、明确统计选择与转账配对；原余额/退款字段保留。 */
+    static final String[] MIGRATE_5_TO_6 = {
+            "ALTER TABLE transactions ADD COLUMN stats_reason TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN classification_source TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN original_category TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN transfer_scope TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN pair_state TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN refund_policy TEXT NOT NULL DEFAULT 'LINK'",
+            "ALTER TABLE transactions ADD COLUMN import_batch_id INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE transactions ADD COLUMN classification_rule_id INTEGER NOT NULL DEFAULT -1",
+            "ALTER TABLE transactions ADD COLUMN external_txn_no TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN account_hint TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN from_account_hint TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE transactions ADD COLUMN to_account_hint TEXT NOT NULL DEFAULT ''",
+            "CREATE TABLE import_batches ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + "batch_no TEXT NOT NULL UNIQUE,"
+                    + "file_name TEXT NOT NULL DEFAULT '',"
+                    + "file_sha256 TEXT NOT NULL DEFAULT '',"
+                    + "created_at INTEGER NOT NULL,"
+                    + "status TEXT NOT NULL DEFAULT 'COMMITTED',"
+                    + "row_count INTEGER NOT NULL DEFAULT 0,"
+                    + "report_json TEXT NOT NULL DEFAULT ''"
+                    + ")",
+            "CREATE TABLE import_items ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + "batch_id INTEGER NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,"
+                    + "transaction_id INTEGER,"
+                    + "sheet_name TEXT NOT NULL DEFAULT '',"
+                    + "source_row INTEGER NOT NULL DEFAULT 0,"
+                    + "external_ref TEXT NOT NULL DEFAULT '',"
+                    + "outcome TEXT NOT NULL DEFAULT '',"
+                    + "message TEXT NOT NULL DEFAULT '',"
+                    + "created_at INTEGER NOT NULL"
+                    + ")",
+            "CREATE TABLE import_rules ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + "priority INTEGER NOT NULL DEFAULT 100,"
+                    + "rule_kind TEXT NOT NULL DEFAULT '',"
+                    + "pattern TEXT NOT NULL DEFAULT '',"
+                    + "account_name TEXT NOT NULL DEFAULT '',"
+                    + "nature TEXT NOT NULL DEFAULT '',"
+                    + "category TEXT NOT NULL DEFAULT '',"
+                    + "stats_excluded INTEGER NOT NULL DEFAULT 0,"
+                    + "enabled INTEGER NOT NULL DEFAULT 1,"
+                    + "created_at INTEGER NOT NULL,"
+                    + "updated_at INTEGER NOT NULL"
+                    + ")",
+            "CREATE TABLE audit_log ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + "batch_id INTEGER,"
+                    + "transaction_id INTEGER,"
+                    + "action TEXT NOT NULL,"
+                    + "detail TEXT NOT NULL DEFAULT '',"
+                    + "created_at INTEGER NOT NULL"
+                    + ")",
+            "CREATE INDEX idx_transactions_external_no ON transactions(external_txn_no)",
+            "CREATE INDEX idx_transactions_import_batch ON transactions(import_batch_id)",
+            "CREATE INDEX idx_import_items_batch ON import_items(batch_id)",
+            "CREATE INDEX idx_audit_batch ON audit_log(batch_id)",
+            // 只重分类证据明确的历史转账：内部/转入不再是支出；外部转出保持原口径。
+            "UPDATE transactions SET exclude_from_stats=1, stats_reason='迁移：内部转账不计收支'"
+                    + " WHERE type='TRANSFER' AND transfer_direction='INTERNAL' AND exclude_from_stats=0",
+            "UPDATE transactions SET exclude_from_stats=1, stats_reason='迁移：转入不是支出'"
+                    + " WHERE type='TRANSFER' AND transfer_direction='IN' AND exclude_from_stats=0"
     };
 
     private Schema() {

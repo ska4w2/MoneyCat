@@ -112,10 +112,14 @@ public final class BalanceCalculator {
 
         if (transaction.accountId == null) return amount;
         if (!balances.containsKey(transaction.accountId)) return amount;
-        if (transaction.type == TransactionType.EXPENSE) {
+        if (transaction.type == TransactionType.EXPENSE
+                || (transaction.type == TransactionType.ADJUSTMENT
+                && Transaction.TRANSFER_OUT.equals(transaction.transferDirection))) {
             add(balances, transaction.accountId, -amount);
         } else if (transaction.type == TransactionType.INCOME
-                || transaction.type == TransactionType.REFUND) {
+                || transaction.type == TransactionType.REFUND
+                || (transaction.type == TransactionType.ADJUSTMENT
+                && Transaction.TRANSFER_IN.equals(transaction.transferDirection))) {
             add(balances, transaction.accountId, amount);
         }
         return 0L;

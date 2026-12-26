@@ -32,7 +32,7 @@ public final class CatAssets {
         Context context = view.getContext();
         boolean night = ThemeManager.isNight(context);
         String theme = night ? "night" : "day";
-        String asset = "cats/" + theme + "/" + name + ".png";
+        String asset = "cats/" + theme + "/" + CatArt.assetFile(name);
         try {
             Bitmap bitmap = CACHE.get(asset);
             if (bitmap == null) {
@@ -64,7 +64,7 @@ public final class CatAssets {
 
     public static Bitmap bitmap(Context context, String name) {
         boolean night = ThemeManager.isNight(context);
-        String asset = "cats/" + (night ? "night" : "day") + "/" + name + ".png";
+        String asset = "cats/" + (night ? "night" : "day") + "/" + CatArt.assetFile(name);
         Bitmap cached = CACHE.get(asset);
         if (cached != null) return cached;
         try (InputStream stream = context.getAssets().open(asset)) {

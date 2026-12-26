@@ -30,6 +30,14 @@ public final class CatArtTest {
     }
 
     @Test
+    public void spriteNamesMatchTheBundledFileNames() {
+        assertEquals("cat_fish.png", CatArt.assetFile(CatArt.FISH));
+        assertEquals("cat_question.png", CatArt.assetFile(CatArt.QUESTION));
+        assertEquals("coin.png", CatArt.assetFile(CatArt.COIN));
+        assertEquals("coin_spin.png", CatArt.assetFile("coin_spin"));
+    }
+
+    @Test
     public void pendingOrMissingAmountUsesQuestion() {
         Transaction pending = tx(TransactionType.EXPENSE, 2000L, "餐饮", 12);
         pending.status = TransactionStatus.PENDING;

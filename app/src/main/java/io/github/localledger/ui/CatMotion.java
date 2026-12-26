@@ -3,28 +3,26 @@ package io.github.localledger.ui;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.view.View;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 
-/**
- * A very small, optional bob for the coin-cat companion. It only moves a
- * view; it never changes ledger data or starts any background work.
- */
+/** Optional, foreground-only coin spin. It never touches ledger data or starts work. */
 final class CatMotion {
+    private static final long SPIN_DURATION_MS = 5000L;
+
     private CatMotion() {
     }
 
     static ObjectAnimator start(View view) {
-        if (view == null) return null;
+        if (!(view instanceof CoinView)) return null;
         stop(view);
         if (!ThemeManager.isCoinAnimationEnabled(view.getContext())
                 || !ThemeManager.systemAnimationsEnabled()) return null;
-        float distance = view.getResources().getDisplayMetrics().density * 4f;
-        ObjectAnimator animator = ObjectAnimator.ofFloat(
-                view, View.TRANSLATION_Y, 0f, -distance, 0f);
-        animator.setDuration(2400L);
+        CoinView coin = (CoinView) view;
+        ObjectAnimator animator = ObjectAnimator.ofFloat(coin, "spinAngle", 0f, 360f);
+        animator.setDuration(SPIN_DURATION_MS);
         animator.setRepeatCount(ValueAnimator.INFINITE);
         animator.setRepeatMode(ValueAnimator.RESTART);
-        animator.setInterpolator(new AccelerateDecelerateInterpolator());
+        animator.setInterpolator(new LinearInterpolator());
         view.setTag(animator);
         animator.start();
         return animator;
@@ -38,5 +36,6 @@ final class CatMotion {
         }
         view.setTag(null);
         view.setTranslationY(0f);
+        if (view instanceof CoinView) ((CoinView) view).setSpinAngle(0f);
     }
 }
